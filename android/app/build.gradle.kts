@@ -1,5 +1,5 @@
-import java.util.Properties
 import java.io.FileInputStream
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -19,19 +19,15 @@ android {
     ndkVersion = "27.0.12077973"
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_1_8
-        targetCompatibility = JavaVersion.VERSION_1_8
-        // 🚀 Habilitar desugaring requerido por flutter_local_notifications
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        // Habilitar desugaring requerido por flutter_local_notifications
         isCoreLibraryDesugaringEnabled = true
-    }
-
-    kotlinOptions {
-        jvmTarget = "1.8"
     }
 
     defaultConfig {
         applicationId = "com.neso.comprasneso"
-        minSdk = 23 // 👈 Actualizado a 23 por requisito de Firebase Auth
+        minSdk = 23 // Requisito de Firebase Auth
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
@@ -55,8 +51,8 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
-            minifyEnabled = false
-            shrinkResources = false
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }
@@ -66,6 +62,6 @@ flutter {
 }
 
 dependencies {
-    // 🚀 Dependencia para el desugaring de Java 8+
+    // Dependencia para el desugaring de Java 8+
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
 }
