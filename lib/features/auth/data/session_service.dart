@@ -1,5 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+typedef SessionMap = Map<String, dynamic>;
+
 class SessionService {
   static const String _keyIsLoggedIn = 'is_logged_in';
   static const String _keyUserName = 'user_name';
@@ -41,7 +43,7 @@ class SessionService {
     }
   }
 
-    static Future?> getSavedSession() async {
+  static Future<SessionMap?> getSavedSession() async {
     final prefs = await SharedPreferences.getInstance();
     final isLoggedIn = prefs.getBool(_keyIsLoggedIn) ?? false;
     if (!isLoggedIn) return null;
@@ -54,6 +56,12 @@ class SessionService {
       'cachedPass': prefs.getString(_keyCachedPass) ?? '',
       'biometricEnabled': prefs.getBool(_keyBiometricEnabled) ?? false,
     };
+  }
+
+  static Future<void> enableBiometricsWithPassword(String password) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyCachedPass, password);
+    await prefs.setBool(_keyBiometricEnabled, true);
   }
 
   static Future<void> clearSession() async {
