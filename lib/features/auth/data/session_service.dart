@@ -41,7 +41,7 @@ class SessionService {
     }
   }
 
-  static Future?> getSavedSession() async {
+    static Future?> getSavedSession() async {
     final prefs = await SharedPreferences.getInstance();
     final isLoggedIn = prefs.getBool(_keyIsLoggedIn) ?? false;
     if (!isLoggedIn) return null;
@@ -54,12 +54,6 @@ class SessionService {
       'cachedPass': prefs.getString(_keyCachedPass) ?? '',
       'biometricEnabled': prefs.getBool(_keyBiometricEnabled) ?? false,
     };
-  }
-
-  static Future<void> enableBiometricsWithPassword(String password) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyCachedPass, password);
-    await prefs.setBool(_keyBiometricEnabled, true);
   }
 
   static Future<void> clearSession() async {
