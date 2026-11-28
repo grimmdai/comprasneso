@@ -55,7 +55,7 @@ class SessionService {
       'biometricEnabled': prefs.getBool(_keyBiometricEnabled) ?? false,
     };
   }
-
+  
   static Future<void> enableBiometricsWithPassword(String password) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyCachedPass, password);
