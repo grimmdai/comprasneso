@@ -72,5 +72,4 @@ flutter:
   #       - asset: fonts/TrajanPro_Bold.ttf
   #         weight: 700
 dependency_overrides:
-  image: ^4.3.0
-  
+  image: ">=4.3.0 <4.11.0"
