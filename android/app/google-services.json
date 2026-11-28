@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "361841113097",
+    "project_id": "compras-neso-app",
+    "storage_bucket": "compras-neso-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:361841113097:android:543e99d0752df2708620d8",
+        "android_client_info": {
+          "package_name": "com.neso.comprasneso"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "361841113097-kbsul1d3sf8jbhgpsfa1af5olv0qitb5.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.neso.comprasneso",
+            "certificate_hash": "461a051511caf30a87b358e903eb9658daad2f15"
+          }
+        },
+        {
+          "client_id": "361841113097-j1ldfdgkkvmlh40tf8gqfj95s7v95chl.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBykqAmvhiiPXAHs8N4QquFvt9a3UeBXqw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "361841113097-j1ldfdgkkvmlh40tf8gqfj95s7v95chl.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

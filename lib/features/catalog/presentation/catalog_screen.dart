@@ -1,0 +1,383 @@
+import 'dart:ui';
+import 'package:flutter/material.dart';
+import 'package:comprasneso/core/constants/app_colors.dart';
+import 'package:comprasneso/core/models/product_model.dart';
+import 'package:comprasneso/core/models/product_group_model.dart';
+import '../data/catalog_repository.dart';
+import '../data/product_grouper_service.dart';
+import '../data/catalog_filter_service.dart';
+import 'widgets/catalog_search_bar.dart';
+import 'widgets/catalog_header_filters.dart';
+import 'widgets/catalog_featured_carousel.dart';
+import 'widgets/catalog_compare_sheet.dart';
+import 'widgets/catalog_empty_state.dart';
+import 'widgets/product_grid_card.dart';
+import 'product_detail_screen.dart';
+
+class CatalogScreen extends StatefulWidget {
+  const CatalogScreen({super.key});
+
+  @override
+  State<CatalogScreen> createState() => _CatalogScreenState();
+}
+
+class _CatalogScreenState extends State<CatalogScreen> {
+  final CatalogRepository _catalogRepository = CatalogRepository();
+  final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
+
+  String selectedFilter = 'Todos';
+  PriceBracket selectedPriceBracket = PriceBracket.all;
+  String searchQuery = '';
+
+  final List<ProductGroup> _compareSelection = [];
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _resetAllFilters() {
+    _searchController.clear();
+    setState(() {
+      selectedFilter = 'Todos';
+      selectedPriceBracket = PriceBracket.all;
+      searchQuery = '';
+    });
+  }
+
+  void _applyQuickSuggestion(String suggestion) {
+    const knownFilters = [
+      'Todos',
+      'Smartphones',
+      'Tablets',
+      'Apple',
+      'Samsung',
+      'Google',
+      'Xiaomi',
+      'Gaming',
+      'Accesorios',
+    ];
+
+    if (knownFilters.contains(suggestion)) {
+      _searchController.clear();
+      setState(() {
+        selectedFilter = suggestion;
+        searchQuery = '';
+      });
+    } else {
+      _searchController.text = suggestion;
+      setState(() {
+        selectedFilter = 'Todos';
+        searchQuery = suggestion;
+      });
+    }
+  }
+
+  void _toggleCompareGroup(ProductGroup group) {
+    final double? currentOffset =
+        _scrollController.hasClients ? _scrollController.offset : null;
+
+    setState(() {
+      final existingIndex =
+          _compareSelection.indexWhere((item) => item.baseName == group.baseName);
+      if (existingIndex != -1) {
+        _compareSelection.removeAt(existingIndex);
+        return;
+      }
+      if (_compareSelection.length >= 2) {
+        _compareSelection.removeAt(0);
+      }
+      _compareSelection.add(group);
+    });
+
+    if (currentOffset != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scrollController.hasClients) {
+          final maxExtent = _scrollController.position.maxScrollExtent;
+          _scrollController.jumpTo(currentOffset.clamp(0.0, maxExtent));
+        }
+      });
+    }
+  }
+
+  void _openCompareSheet() {
+    if (_compareSelection.length < 2) return;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (_) => CatalogCompareSheet(
+        firstGroup: _compareSelection[0],
+        secondGroup: _compareSelection[1],
+        onSelectGroup: (group) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ProductDetailScreen(group: group),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: NesoColors.background,
+      body: SafeArea(
+        bottom: false,
+        child: Stack(
+          children: [
+            StreamBuilder<List<Product>>(
+              stream: _catalogRepository.getProductsStream(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: NesoColors.primary),
+                  );
+                }
+
+                if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                  return const Center(
+                    child: Text(
+                      'No hay productos sincronizados todavía.',
+                      style: TextStyle(color: NesoColors.textMuted),
+                    ),
+                  );
+                }
+
+                final groupedProducts =
+                    ProductGrouperService.groupProducts(snapshot.data!);
+
+                final bool showFeatured = searchQuery.trim().isEmpty &&
+                    selectedFilter == 'Todos' &&
+                    selectedPriceBracket == PriceBracket.all;
+
+                final filteredGroups = CatalogFilterService.filterGroups(
+                  groups: groupedProducts,
+                  selectedFilter: selectedFilter,
+                  priceBracket: selectedPriceBracket,
+                  searchQuery: searchQuery,
+                );
+
+                return CustomScrollView(
+                  key: const PageStorageKey<String>('neso_catalog_scroll'),
+                  controller: _scrollController,
+                  slivers: [
+                    // Espacio superior para que el contenido inicie debajo de la barra flotante
+                    const SliverToBoxAdapter(
+                      child: SizedBox(height: 68),
+                    ),
+                    SliverToBoxAdapter(
+                      child: CatalogHeaderFilters(
+                        selectedFilter: selectedFilter,
+                        onFilterSelected: (filter) {
+                          setState(() {
+                            selectedFilter = filter;
+                          });
+                        },
+                        selectedPriceBracket: selectedPriceBracket,
+                        onPriceBracketSelected: (bracket) {
+                          setState(() {
+                            selectedPriceBracket = bracket;
+                          });
+                        },
+                      ),
+                    ),
+                    if (showFeatured)
+                      SliverToBoxAdapter(
+                        child: StreamBuilder<List<Product>>(
+                          stream: _catalogRepository.getFeaturedProductsStream(),
+                          builder: (context, featuredSnap) {
+                            final featured = featuredSnap.data ?? const [];
+                            return CatalogFeaturedCarousel(
+                              featuredProducts: featured,
+                              allGroups: groupedProducts,
+                              onGroupTap: (group) {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        ProductDetailScreen(group: group),
+                                  ),
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                    if (filteredGroups.isEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: CatalogEmptyState(
+                          searchQuery: searchQuery,
+                          onResetFilters: _resetAllFilters,
+                          onQuickSuggestionTap: _applyQuickSuggestion,
+                        ),
+                      )
+                    else
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(12, 6, 12, 165),
+                        sliver: SliverGrid(
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                            childAspectRatio: 0.70,
+                          ),
+                          delegate: SliverChildBuilderDelegate(
+                            (context, index) {
+                              final group = filteredGroups[index];
+                              final isCompared = _compareSelection.any(
+                                (item) => item.baseName == group.baseName,
+                              );
+
+                              return GestureDetector(
+                                onLongPress: () => _toggleCompareGroup(group),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: isCompared
+                                        ? Border.all(
+                                            color: NesoColors.primary,
+                                            width: 2,
+                                          )
+                                        : null,
+                                  ),
+                                  child: ProductGridCard(
+                                    group: group,
+                                    onTap: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              ProductDetailScreen(group: group),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              );
+                            },
+                            childCount: filteredGroups.length,
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+
+            // Barra de búsqueda flotante superior con glassmorphism
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: CatalogSearchBar(
+                controller: _searchController,
+                onChanged: (value) {
+                  setState(() {
+                    searchQuery = value;
+                  });
+                },
+                onClear: () {
+                  _searchController.clear();
+                  setState(() {
+                    searchQuery = '';
+                  });
+                },
+              ),
+            ),
+
+            // Píldora flotante de Comparar estilo glassmorphism sobre la barra inferior
+            if (_compareSelection.isNotEmpty)
+              Positioned(
+                left: 24,
+                right: 24,
+                bottom: 96,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(32),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                    child: Container(
+                      height: 52,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(0.55),
+                        borderRadius: BorderRadius.circular(32),
+                        border: Border.all(
+                          color: const Color(0xFF2A2A2A).withOpacity(0.75),
+                          width: 1.2,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _compareSelection.length == 1
+                                  ? 'VS: ${_compareSelection.first.baseName}'
+                                  : '${_compareSelection[0].baseName} vs ${_compareSelection[1].baseName}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: NesoColors.textLight,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          if (_compareSelection.length == 2)
+                            GestureDetector(
+                              onTap: _openCompareSheet,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 7,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: NesoColors.primary,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: const Text(
+                                  'Comparar',
+                                  style: TextStyle(
+                                    color: Colors.black,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          IconButton(
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 32,
+                              minHeight: 32,
+                            ),
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: NesoColors.textMuted,
+                            ),
+                            onPressed: () {
+                              setState(() => _compareSelection.clear());
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

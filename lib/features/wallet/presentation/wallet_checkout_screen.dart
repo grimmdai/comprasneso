@@ -1,0 +1,331 @@
+import 'package:flutter/material.dart';
+import 'package:comprasneso/core/constants/app_colors.dart';
+import 'wallet_payment_details_screen.dart';
+
+class WalletCheckoutScreen extends StatefulWidget {
+  final double amountUSD;
+  final double amountVES;
+  final double bcvRate;
+
+  const WalletCheckoutScreen({
+    super.key,
+    required this.amountUSD,
+    required this.amountVES,
+    required this.bcvRate,
+  });
+
+  @override
+  State<WalletCheckoutScreen> createState() => _WalletCheckoutScreenState();
+}
+
+class _WalletCheckoutScreenState extends State<WalletCheckoutScreen> {
+  String? _expandedCategory;
+  dynamic _selectedFinalMethod;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: NesoColors.background,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: NesoColors.primary, size: 20),
+          onPressed: () => Navigator.pop(context),
+        ),
+        titleSpacing: 0,
+        title: const Text(
+          'Seleccionar Método de Pago',
+          style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        centerTitle: false,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(20.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: NesoColors.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: NesoColors.primary.withOpacity(0.3)),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Monto a Recargar:', style: TextStyle(color: NesoColors.textMuted)),
+                      Text('\$${widget.amountUSD.toStringAsFixed(2)}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Tasa BCV:', style: TextStyle(color: NesoColors.textMuted)),
+                      Text('Bs. ${widget.bcvRate.toStringAsFixed(2)}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                  const Divider(color: Color(0xFF333333), height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Total a pagar:', style: TextStyle(color: NesoColors.primary, fontWeight: FontWeight.bold)),
+                      Text('Bs. ${widget.amountVES.toStringAsFixed(2)}', style: const TextStyle(color: NesoColors.primary, fontWeight: FontWeight.bold, fontSize: 16)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'Elige con qué deseas pagar',
+              style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            Expanded(
+              child: ListView(
+                children: [
+                  _buildExpandableCategory(
+                    categoryKey: 'Pago Móvil',
+                    title: 'Pago Móvil',
+                    icon: Icons.phone_android_rounded,
+                    subOptions: [
+                      {
+                        'title': 'Pago Móvil - Bancamiga',
+                        'type': 'Pago Móvil',
+                        'bank': 'Bancamiga',
+                        'document': 'V-30707210',
+                        'phone': '04220578616',
+                        'logo': 'assets/images/bancamiga.png',
+                      },
+                      {
+                        'title': 'Pago Móvil - BBVA Provincial',
+                        'type': 'Pago Móvil',
+                        'bank': 'BBVA Provincial',
+                        'document': 'V-30707210',
+                        'phone': '04220578616',
+                        'logo': 'assets/images/bbva.png',
+                      },
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  _buildExpandableCategory(
+                    categoryKey: 'Transferencia Bancaria',
+                    title: 'Transferencia Bancaria',
+                    icon: Icons.account_balance_rounded,
+                    subOptions: [
+                      {
+                        'title': 'Transferencia - Bancamiga',
+                        'type': 'Transferencia Bancaria',
+                        'bank': 'Bancamiga',
+                        'holder': 'Daniel Eduardo Martínez Brito',
+                        'document': 'V-30707210',
+                        'accountNumber': '01720902769028808666',
+                        'logo': 'assets/images/bancamiga.png',
+                      },
+                      {
+                        'title': 'Transferencia - BBVA Provincial',
+                        'type': 'Transferencia Bancaria',
+                        'bank': 'BBVA Provincial',
+                        'holder': 'Daniel Eduardo Martínez Brito',
+                        'document': 'V-30707210',
+                        'accountNumber': '01080046330100381495',
+                        'logo': 'assets/images/bbva.png',
+                      },
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  _buildDirectLogoCard(
+                    methodData: {
+                      'title': 'PayPal (USD)',
+                      'type': 'Plataforma Internacional',
+                      'bank': 'PayPal',
+                      'email': 'grimmsstore@gmail.com',
+                      'logo': 'assets/images/paypal.png',
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  _buildDirectLogoCard(
+                    methodData: {
+                      'title': 'Binance Pay / USDT',
+                      'type': 'Criptomonedas',
+                      'bank': 'Binance',
+                      'email': 'grimmsstore@gmail.com',
+                      'binanceId': '819724786',
+                      'logo': 'assets/images/binance.png',
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  _buildDirectLogoCard(
+                    methodData: {
+                      'title': 'Airtm',
+                      'type': 'Plataforma Internacional',
+                      'bank': 'Airtm',
+                      'link': 'airtm.me/grimm0809',
+                      'logo': 'assets/images/airtm.png',
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 15),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _selectedFinalMethod != null ? NesoColors.primary : Colors.grey.shade800,
+                  foregroundColor: _selectedFinalMethod != null ? Colors.black : Colors.grey.shade500,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: _selectedFinalMethod != null
+                    ? () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => WalletPaymentDetailsScreen(
+                              amountUSD: widget.amountUSD,
+                              amountVES: widget.amountVES,
+                              paymentMethodData: Map<String, dynamic>.from(_selectedFinalMethod),
+                            ),
+                          ),
+                        );
+                      }
+                    : null,
+                child: const Text('Continuar con el Pago', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildExpandableCategory({
+    required String categoryKey,
+    required String title,
+    required IconData icon,
+    required List subOptions,
+  }) {
+    bool isExpanded = _expandedCategory == categoryKey;
+    bool containsSelected = subOptions.any((opt) => _selectedFinalMethod?['title'] == opt['title']);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: NesoColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: containsSelected ? NesoColors.primary : const Color(0xFF2A2A2A),
+          width: containsSelected ? 1.5 : 1,
+        ),
+      ),
+      child: Column(
+        children: [
+          ListTile(
+            onTap: () {
+              setState(() {
+                _expandedCategory = isExpanded ? null : categoryKey;
+              });
+            },
+            leading: Icon(icon, color: containsSelected ? NesoColors.primary : NesoColors.textMuted),
+            title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+            trailing: Icon(
+              isExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+              color: Colors.white,
+            ),
+          ),
+          if (isExpanded) ...[
+            const Divider(color: Color(0xFF2A2A2A), height: 1),
+            Padding(
+              padding: const EdgeInsets.all(10.0),
+              child: Column(
+                children: subOptions.map<Widget>((subOpt) {
+                  bool isSubSelected = _selectedFinalMethod?['title'] == subOpt['title'];
+                  return InkWell(
+                    onTap: () {
+                      setState(() {
+                        _selectedFinalMethod = subOpt;
+                      });
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: isSubSelected ? NesoColors.primary.withOpacity(0.2) : const Color(0xFF1E1E1E),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: isSubSelected ? NesoColors.primary : Colors.transparent,
+                          width: 1.2,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          SizedBox(
+                            width: 110,
+                            height: 36,
+                            child: Image.asset(
+                              subOpt['logo'],
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                          if (isSubSelected)
+                            const Icon(Icons.check_circle_rounded, color: NesoColors.primary, size: 20),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDirectLogoCard({required Map<String, dynamic> methodData}) {
+    bool isSelected = _selectedFinalMethod?['title'] == methodData['title'];
+
+    return InkWell(
+      onTap: () {
+        setState(() {
+          _selectedFinalMethod = methodData;
+          _expandedCategory = null;
+        });
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: isSelected ? NesoColors.primary.withOpacity(0.15) : NesoColors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? NesoColors.primary : const Color(0xFF2A2A2A),
+            width: isSelected ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            SizedBox(
+              width: 130,
+              height: 40,
+              child: Image.asset(
+                methodData['logo'],
+                fit: BoxFit.contain,
+              ),
+            ),
+            if (isSelected)
+              const Icon(Icons.check_circle_rounded, color: NesoColors.primary, size: 22),
+          ],
+        ),
+      ),
+    );
+  }
+}
