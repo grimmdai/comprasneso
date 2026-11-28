@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:comprasneso/core/services/biometric_service.dart';
 import 'package:comprasneso/features/auth/presentation/widgets/whatsapp_verification_widget.dart';
 import 'package:comprasneso/features/auth/presentation/widgets/personal_info_section.dart';
 import 'package:comprasneso/features/auth/presentation/widgets/identity_section.dart';
@@ -27,9 +28,9 @@ class RegistrationScreen extends StatefulWidget {
 class _RegistrationScreenState extends State<RegistrationScreen> {
   final _formKey = GlobalKey<FormState>();
   final UserRepository _userRepository = UserRepository();
+  final BiometricService _biometricService = BiometricService();
   bool _isLoading = false;
 
-  // Controladores de Nombres y Apellidos
   final TextEditingController _firstNameController = TextEditingController();
   final TextEditingController _secondNameController = TextEditingController();
   final TextEditingController _firstLastNameController =
@@ -37,20 +38,16 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final TextEditingController _secondLastNameController =
       TextEditingController();
 
-  // Fecha de Nacimiento y Edad
   DateTime? _selectedBirthDate;
   int? _calculatedAge;
   final TextEditingController _birthDateController = TextEditingController();
 
-  // Documento
   String _docType = 'V';
   final TextEditingController _docNumberController = TextEditingController();
 
-  // WhatsApp
   final TextEditingController _whatsappController = TextEditingController();
   bool _isPhoneVerified = false;
 
-  // Dirección Fiscal
   final TextEditingController _stateController = TextEditingController();
   final TextEditingController _municipalityController = TextEditingController();
   final TextEditingController _cityController = TextEditingController();
@@ -133,6 +130,53 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     }
   }
 
+  Future<void> _offerBiometricSetup(String cleanPassword) async {
+    if (!mounted || cleanPassword.isEmpty) return;
+
+    final supported = await _biometricService.isDeviceSupported();
+    if (!supported || !mounted) return;
+
+    final wantsBiometrics = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: NesoColors.surface,
+        title: const Text(
+          'Activar Acceso Biométrico',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        content: const Text(
+          '¿Deseas vincular tu huella o biometría ahora para iniciar sesión más rápido en futuras entradas?',
+          style: TextStyle(color: NesoColors.textMuted),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Ahora no', style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: NesoColors.primary,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text(
+              'Activar',
+              style:
+                  TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (wantsBiometrics == true && mounted) {
+      final authenticated = await _biometricService.authenticateUser();
+      if (authenticated) {
+        await SessionService.enableBiometricsWithPassword(cleanPassword);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -165,8 +209,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                   style: TextStyle(color: NesoColors.textMuted, fontSize: 13),
                 ),
                 const SizedBox(height: 24),
-
-                // Sección 1: Datos Personales
                 PersonalInfoSection(
                   firstNameController: _firstNameController,
                   secondNameController: _secondNameController,
@@ -177,8 +219,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                   onSelectBirthDate: () => _selectBirthDate(context),
                 ),
                 const SizedBox(height: 24),
-
-                // Sección 2: Documento de Identidad / RIF
                 IdentitySection(
                   docType: _docType,
                   docNumberController: _docNumberController,
@@ -190,8 +230,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                   },
                 ),
                 const SizedBox(height: 24),
-
-                // Sección 3: Verificación de WhatsApp
                 WhatsappVerificationWidget(
                   whatsappController: _whatsappController,
                   onVerificationChanged: (verified) {
@@ -201,8 +239,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                   },
                 ),
                 const SizedBox(height: 28),
-
-                // Sección 4: Dirección Fiscal
                 FiscalAddressSection(
                   stateController: _stateController,
                   municipalityController: _municipalityController,
@@ -211,8 +247,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                   streetController: _streetController,
                 ),
                 const SizedBox(height: 36),
-
-                // Botón Finalizar
                 SizedBox(
                   width: double.infinity,
                   height: 52,
@@ -257,6 +291,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                               setState(() => _isLoading = true);
 
                               try {
+                                final cleanPassword =
+                                    (widget.password ?? '').trim();
                                 String rawPhone =
                                     _whatsappController.text.trim();
                                 String cleanDigits =
@@ -273,7 +309,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 await _userRepository
                                     .saveUserProfile(
                                   email: widget.initialEmail,
-                                  password: widget.password,
+                                  password: cleanPassword,
                                   firstName: _firstNameController.text,
                                   secondName: _secondNameController.text,
                                   firstLastName: _firstLastNameController.text,
@@ -301,19 +337,29 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 final fullName =
                                     "${_firstNameController.text.trim()} ${_firstLastNameController.text.trim()}"
                                         .trim();
-                                final sessionContact = (widget.initialEmail !=
-                                            null &&
-                                        widget.initialEmail!.trim().isNotEmpty)
-                                    ? widget.initialEmail!.trim()
+                                final hasEmail = widget.initialEmail != null &&
+                                    widget.initialEmail!.trim().isNotEmpty;
+                                final displayContact = hasEmail
+                                    ? widget.initialEmail!.trim().toLowerCase()
                                     : formattedWhatsapp;
+                                final authEmail = _userRepository.resolveAuthEmail(
+                                  email: widget.initialEmail,
+                                  whatsappNumber: formattedWhatsapp,
+                                );
 
                                 await SessionService.saveSession(
                                   name: fullName,
-                                  email: sessionContact,
+                                  email: displayContact,
+                                  authEmail: authEmail,
+                                  password: cleanPassword,
                                 );
 
                                 if (mounted) {
                                   setState(() => _isLoading = false);
+                                  await _offerBiometricSetup(cleanPassword);
+                                }
+
+                                if (mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
                                       content: Text(

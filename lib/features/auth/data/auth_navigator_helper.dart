@@ -8,20 +8,18 @@ import 'package:comprasneso/features/admin/presentation/admin_dashboard_screen.d
 import 'session_service.dart';
 
 class AuthNavigatorHelper {
-  /// Verificación por UID (Correo / Google / Quick Login)
   static Future<void> checkProfileAndNavigate(
-    BuildContext context, 
+    BuildContext context,
     String uid, {
-    String? userName, 
-    String? email, 
+    String? userName,
+    String? email,
     String? photoUrl,
   }) async {
     try {
-      // 🛡️ BLINDAJE DE ADMINISTRADOR DIRECTO
       String? targetEmail = email ?? FirebaseAuth.instance.currentUser?.email;
-      
-      // Verificamos tanto por el correo que viene en los parámetros como por el rol interno
-      if ((targetEmail != null && AdminHelper.isAdmin(targetEmail)) || AdminHelper.isCurrentAdmin()) {
+
+      if ((targetEmail != null && AdminHelper.isAdmin(targetEmail)) ||
+          AdminHelper.isCurrentAdmin()) {
         if (context.mounted) {
           Navigator.pushAndRemoveUntil(
             context,
@@ -43,13 +41,43 @@ class AuthNavigatorHelper {
           final data = docSnapshot.data();
           final bool isComplete = data?['isProfileComplete'] ?? false;
 
-          final String realName = userName ?? "${data?['firstName'] ?? 'Usuario'} ${data?['firstLastName'] ?? ''}";
-          final String realEmail = email ?? data?['email'] ?? data?['whatsapp'] ?? 'Usuario NESO';
+          final firstName = (data?['firstName'] ?? '').toString().trim();
+          final firstLastName =
+              (data?['firstLastName'] ?? '').toString().trim();
+          final resolvedName = (userName != null && userName.trim().isNotEmpty)
+              ? userName.trim()
+              : (firstName.isNotEmpty
+                  ? (firstLastName.isNotEmpty
+                      ? '$firstName $firstLastName'
+                      : firstName)
+                  : 'Usuario NESO');
+
+          final firestoreEmail = (data?['email'] ?? '').toString().trim();
+          final firestoreAuthEmail =
+              (data?['authEmail'] ?? '').toString().trim();
+          final firestoreWhatsapp = (data?['whatsapp'] ?? '').toString().trim();
+          final currentUserEmail =
+              (FirebaseAuth.instance.currentUser?.email ?? '').trim();
+
+          final displayContact = (email != null && email.trim().isNotEmpty)
+              ? email.trim()
+              : (firestoreEmail.isNotEmpty
+                  ? firestoreEmail
+                  : (firestoreWhatsapp.isNotEmpty
+                      ? firestoreWhatsapp
+                      : 'Usuario NESO'));
+
+          final effectiveAuthEmail = firestoreAuthEmail.isNotEmpty
+              ? firestoreAuthEmail
+              : (currentUserEmail.isNotEmpty
+                  ? currentUserEmail
+                  : (firestoreEmail.contains('@') ? firestoreEmail : ''));
 
           await SessionService.saveSession(
-            name: realName,
-            email: realEmail,
-            profilePicUrl: photoUrl,
+            name: resolvedName,
+            email: displayContact,
+            authEmail: effectiveAuthEmail,
+            profilePicUrl: photoUrl ?? data?['photoUrl']?.toString(),
           );
 
           if (isComplete) {
@@ -79,9 +107,8 @@ class AuthNavigatorHelper {
     }
   }
 
-  /// Verificación por número de teléfono
   static Future<void> checkProfileAndNavigateByPhone(
-    BuildContext context, 
+    BuildContext context,
     String rawPhoneNumber,
   ) async {
     try {
@@ -114,12 +141,29 @@ class AuthNavigatorHelper {
           final data = doc.data();
           final bool isComplete = data['isProfileComplete'] ?? false;
 
-          final String realName = "${data['firstName'] ?? 'Usuario'} ${data['firstLastName'] ?? ''}";
-          final String realEmail = data['email'] ?? data['whatsapp'] ?? "+58$cleanPhone";
+          final firstName = (data['firstName'] ?? '').toString().trim();
+          final firstLastName =
+              (data['firstLastName'] ?? '').toString().trim();
+          final realName = firstName.isNotEmpty
+              ? (firstLastName.isNotEmpty
+                  ? '$firstName $firstLastName'
+                  : firstName)
+              : 'Usuario NESO';
+
+          final firestoreEmail = (data['email'] ?? '').toString().trim();
+          final firestoreAuthEmail =
+              (data['authEmail'] ?? '').toString().trim();
+          final displayContact =
+              firestoreEmail.isNotEmpty ? firestoreEmail : "+58$cleanPhone";
+          final effectiveAuthEmail = firestoreAuthEmail.isNotEmpty
+              ? firestoreAuthEmail
+              : "58$cleanPhone@neso.local";
 
           await SessionService.saveSession(
             name: realName,
-            email: realEmail,
+            email: displayContact,
+            authEmail: effectiveAuthEmail,
+            profilePicUrl: data['photoUrl']?.toString(),
           );
 
           if (isComplete) {
