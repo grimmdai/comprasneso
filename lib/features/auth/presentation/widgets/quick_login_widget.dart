@@ -1,16 +1,18 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart'; // <-- Necesario para detectar kIsWeb
+import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:shared_preferences/shared_preferences.dart'; // <-- Necesario para la caché de contraseña
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
 import 'package:comprasneso/features/auth/data/auth_navigator_helper.dart';
+import 'package:comprasneso/features/auth/data/session_service.dart';
+import 'package:comprasneso/features/auth/data/user_repository.dart';
 import 'package:comprasneso/core/services/biometric_service.dart';
 
 class QuickLoginWidget extends StatefulWidget {
   final String userName;
   final String userEmail;
+  final String? authEmail;
   final String? photoUrl;
   final VoidCallback onSwitchAccount;
 
@@ -18,6 +20,7 @@ class QuickLoginWidget extends StatefulWidget {
     super.key,
     required this.userName,
     required this.userEmail,
+    this.authEmail,
     this.photoUrl,
     required this.onSwitchAccount,
   });
@@ -29,6 +32,7 @@ class QuickLoginWidget extends StatefulWidget {
 class _QuickLoginWidgetState extends State<QuickLoginWidget> {
   final TextEditingController _passwordController = TextEditingController();
   final BiometricService _biometricService = BiometricService();
+  final UserRepository _userRepository = UserRepository();
   bool _obscureText = true;
   bool _isLoading = false;
 
@@ -38,7 +42,16 @@ class _QuickLoginWidgetState extends State<QuickLoginWidget> {
     super.dispose();
   }
 
-  /// Decodificador para soportar Base64 y URLs en el avatar del Quick Login
+  String _effectiveAuthEmail() {
+    final explicit = (widget.authEmail ?? '').trim().toLowerCase();
+    if (explicit.isNotEmpty) return explicit;
+
+    final display = widget.userEmail.trim().toLowerCase();
+    if (display.contains('@')) return display;
+
+    return _userRepository.phoneToInternalEmail(display);
+  }
+
   ImageProvider? _getAvatarImage(String? url) {
     if (url == null || url.isEmpty) return null;
     if (url.startsWith('data:image')) {
@@ -52,8 +65,59 @@ class _QuickLoginWidgetState extends State<QuickLoginWidget> {
     return NetworkImage(url);
   }
 
+  Future<void> _promptBiometricsIfNeeded(String password) async {
+    if (!mounted) return;
+    final prefs = await SharedPreferences.getInstance();
+    final alreadyEnabled = prefs.getBool('neso_biometric_enabled') ?? false;
+    if (alreadyEnabled) {
+      await prefs.setString('neso_cached_pass', password);
+      return;
+    }
+
+    final supported = await _biometricService.isDeviceSupported();
+    if (!supported || !mounted) return;
+
+    final activate = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: NesoColors.surface,
+        title: const Text(
+          'Vincular Biometría',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        content: const Text(
+          '¿Quieres activar tu huella o biometría para entrar más rápido la próxima vez?',
+          style: TextStyle(color: NesoColors.textMuted),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('No, gracias', style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: NesoColors.primary),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text(
+              'Activar',
+              style:
+                  TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (activate == true && mounted) {
+      final ok = await _biometricService.authenticateUser();
+      if (ok) {
+        await SessionService.enableBiometricsWithPassword(password);
+      }
+    }
+  }
+
   void _loginWithPassword() async {
-    if (_passwordController.text.trim().isEmpty) {
+    final password = _passwordController.text.trim();
+    if (password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Por favor, ingresa tu contraseña.')),
       );
@@ -63,15 +127,15 @@ class _QuickLoginWidgetState extends State<QuickLoginWidget> {
     setState(() => _isLoading = true);
 
     try {
-      // 1. Reautenticamos en Firebase Auth con el correo guardado y la contraseña ingresada
-      UserCredential userCredential = await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: widget.userEmail.trim(),
-        password: _passwordController.text.trim(),
+      final loginEmail = _effectiveAuthEmail();
+      UserCredential userCredential =
+          await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: loginEmail,
+        password: password,
       );
 
-      // 2. Guardamos la contraseña en SharedPreferences para que la biometría pueda autenticar en Firebase
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('neso_cached_pass', _passwordController.text.trim());
+      await prefs.setString('neso_cached_pass', password);
 
       final user = userCredential.user;
       if (user != null && mounted) {
@@ -79,6 +143,9 @@ class _QuickLoginWidgetState extends State<QuickLoginWidget> {
         final refreshedUser = FirebaseAuth.instance.currentUser;
 
         setState(() => _isLoading = false);
+        await _promptBiometricsIfNeeded(password);
+
+        if (!mounted) return;
         await AuthNavigatorHelper.checkProfileAndNavigate(
           context,
           refreshedUser?.uid ?? user.uid,
@@ -106,7 +173,6 @@ class _QuickLoginWidgetState extends State<QuickLoginWidget> {
   }
 
   void _loginWithBiometrics() async {
-    // Si estamos probando en entorno web (FlutLab), simulamos la biometría
     if (kIsWeb) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -122,7 +188,6 @@ class _QuickLoginWidgetState extends State<QuickLoginWidget> {
       return;
     }
 
-    // Entorno móvil real (Android / iOS): Usamos el BiometricService
     final bool canCheck = await _biometricService.isDeviceSupported();
     if (!canCheck) {
       if (mounted) {
@@ -150,16 +215,15 @@ class _QuickLoginWidgetState extends State<QuickLoginWidget> {
     }
   }
 
-  /// Secuencia común para iniciar sesión usando la contraseña en caché tras pasar la biometría
   Future<void> _executeBiometricLoginSequence() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final cachedPass = prefs.getString('neso_cached_pass');
 
       if (cachedPass != null && cachedPass.isNotEmpty) {
-        // Iniciamos sesión en Firebase Auth automáticamente usando la contraseña almacenada
-        UserCredential userCredential = await FirebaseAuth.instance.signInWithEmailAndPassword(
-          email: widget.userEmail.trim(),
+        UserCredential userCredential =
+            await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: _effectiveAuthEmail(),
           password: cachedPass,
         );
 
@@ -177,11 +241,11 @@ class _QuickLoginWidgetState extends State<QuickLoginWidget> {
         }
       }
 
-      // Si es la primera vez tras un reinicio y no hay contraseña en caché, pedimos ingresarla manualmente una vez
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Por favor, ingresa tu contraseña una vez para sincronizar la biometría.'),
+            content: Text(
+                'Ingresa tu contraseña una vez para vincular el acceso biométrico.'),
             backgroundColor: Colors.orange,
             duration: Duration(seconds: 4),
           ),
@@ -191,7 +255,8 @@ class _QuickLoginWidgetState extends State<QuickLoginWidget> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Error al reautenticar. Ingresa tu contraseña manualmente.'),
+            content: Text(
+                'Error al reautenticar. Ingresa tu contraseña manualmente.'),
             backgroundColor: Colors.redAccent,
           ),
         );
@@ -241,8 +306,13 @@ class _QuickLoginWidgetState extends State<QuickLoginWidget> {
             backgroundImage: _getAvatarImage(widget.photoUrl),
             child: widget.photoUrl == null || widget.photoUrl!.isEmpty
                 ? Text(
-                    widget.userName.isNotEmpty ? widget.userName[0].toUpperCase() : 'N',
-                    style: const TextStyle(color: Colors.white, fontSize: 42, fontWeight: FontWeight.bold),
+                    widget.userName.isNotEmpty
+                        ? widget.userName[0].toUpperCase()
+                        : 'N',
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 42,
+                        fontWeight: FontWeight.bold),
                   )
                 : null,
           ),
@@ -269,21 +339,26 @@ class _QuickLoginWidgetState extends State<QuickLoginWidget> {
                   hintStyle: const TextStyle(color: Colors.grey, fontSize: 13),
                   filled: true,
                   fillColor: NesoColors.surface,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
                     borderSide: const BorderSide(color: Color(0xFF333333)),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: NesoColors.primary, width: 1.2),
+                    borderSide:
+                        const BorderSide(color: NesoColors.primary, width: 1.2),
                   ),
                   suffixIcon: IconButton(
                     icon: Icon(
-                      _obscureText ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                      _obscureText
+                          ? Icons.visibility_off_rounded
+                          : Icons.visibility_rounded,
                       color: Colors.grey,
                     ),
-                    onPressed: () => setState(() => _obscureText = !_obscureText),
+                    onPressed: () =>
+                        setState(() => _obscureText = !_obscureText),
                   ),
                 ),
               ),
@@ -322,18 +397,23 @@ class _QuickLoginWidgetState extends State<QuickLoginWidget> {
           child: ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: NesoColors.primary,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14)),
             ),
             onPressed: _isLoading ? null : _loginWithPassword,
             child: _isLoading
                 ? const SizedBox(
                     width: 24,
                     height: 24,
-                    child: CircularProgressIndicator(color: Colors.black, strokeWidth: 2.5),
+                    child: CircularProgressIndicator(
+                        color: Colors.black, strokeWidth: 2.5),
                   )
                 : const Text(
                     'Ingresar',
-                    style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 16),
+                    style: TextStyle(
+                        color: Colors.black,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16),
                   ),
           ),
         ),
@@ -342,7 +422,10 @@ class _QuickLoginWidgetState extends State<QuickLoginWidget> {
           onPressed: widget.onSwitchAccount,
           child: const Text(
             '¿No eres tú? Ingresar con otra cuenta',
-            style: TextStyle(color: NesoColors.textMuted, fontSize: 13, decoration: TextDecoration.underline),
+            style: TextStyle(
+                color: NesoColors.textMuted,
+                fontSize: 13,
+                decoration: TextDecoration.underline),
           ),
         ),
         const Spacer(flex: 1),

@@ -5,11 +5,13 @@ import 'registration_screen.dart';
 class SetPasswordScreen extends StatefulWidget {
   final String? verifiedEmail;
   final String? verifiedPhone;
+  final bool isGoogleSignIn;
 
   const SetPasswordScreen({
     super.key,
     this.verifiedEmail,
     this.verifiedPhone,
+    this.isGoogleSignIn = false,
   });
 
   @override
@@ -83,7 +85,9 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Verificamos $targetLabel. Crea y confirma tu contraseña para proteger tu cuenta NESO.',
+                  widget.isGoogleSignIn
+                      ? 'Conectaste $targetLabel con Google. Crea una contraseña para proteger también tu acceso directo en NESO.'
+                      : 'Verificamos $targetLabel. Crea y confirma tu contraseña para proteger tu cuenta NESO.',
                   style: const TextStyle(
                       color: NesoColors.textMuted, fontSize: 14),
                 ),
@@ -123,8 +127,9 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
                   validator: (value) {
                     final text = (value ?? '').trim();
                     if (text.isEmpty) return 'Ingresa una contraseña';
-                    if (text.length < 6)
+                    if (text.length < 6) {
                       return 'Debe tener al menos 6 caracteres';
+                    }
                     return null;
                   },
                 ),

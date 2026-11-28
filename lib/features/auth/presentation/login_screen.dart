@@ -7,6 +7,7 @@ import 'package:comprasneso/features/auth/data/session_service.dart';
 import 'package:comprasneso/features/auth/data/auth_navigator_helper.dart';
 import 'phone_login_screen.dart';
 import 'email_login_screen.dart';
+import 'set_password_screen.dart';
 import 'widgets/social_login_button.dart';
 import 'widgets/quick_login_widget.dart';
 
@@ -33,54 +34,68 @@ class _LoginScreenState extends State<LoginScreen> {
 
     String name = 'Usuario NESO';
     String email = 'Usuario Registrado';
+    String authEmail = '';
     String? photoUrl;
 
     if (savedSession != null) {
       name = savedSession['name'] ?? name;
       email = savedSession['email'] ?? email;
+      authEmail = savedSession['authEmail'] ?? '';
       photoUrl = savedSession['photoUrl'];
     } else if (user != null) {
       name = user.displayName ?? name;
       email = user.email ?? user.phoneNumber ?? email;
+      authEmail = user.email ?? '';
       photoUrl = user.photoURL;
     }
 
-    // Consultar Firestore para obtener el primer nombre, primer apellido y la foto en Base64
     if (user != null) {
       try {
-        final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+        final doc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .get();
         if (doc.exists) {
           final data = doc.data();
           if (data != null) {
-            final firstName = data['firstName'] ?? '';
-            final firstLastName = data['firstLastName'] ?? '';
-            
-            // Si existen ambos en Firestore, los unimos profesionalmente (Ej: Daniel Martínez)
+            final firstName = (data['firstName'] ?? '').toString().trim();
+            final firstLastName =
+                (data['firstLastName'] ?? '').toString().trim();
             if (firstName.isNotEmpty) {
-              name = firstLastName.isNotEmpty ? '$firstName $firstLastName' : firstName;
+              name =
+                  firstLastName.isNotEmpty ? '$firstName $firstLastName' : firstName;
             }
-
-            if (data['photoUrl'] != null && data['photoUrl'].toString().isNotEmpty) {
+            if ((data['authEmail'] ?? '').toString().trim().isNotEmpty) {
+              authEmail = data['authEmail'].toString().trim();
+            } else if ((data['email'] ?? '').toString().contains('@')) {
+              authEmail = data['email'].toString().trim();
+            }
+            if (data['photoUrl'] != null &&
+                data['photoUrl'].toString().isNotEmpty) {
               photoUrl = data['photoUrl'];
             }
           }
         }
       } catch (_) {}
-    } else if (savedSession != null && savedSession['email'] != null) {
+    } else if (savedSession != null &&
+        (savedSession['authEmail'] ?? '').toString().isNotEmpty) {
       try {
         final query = await FirebaseFirestore.instance
             .collection('users')
-            .where('email', isEqualTo: savedSession['email'])
+            .where('authEmail', isEqualTo: savedSession['authEmail'])
             .limit(1)
             .get();
         if (query.docs.isNotEmpty) {
           final data = query.docs.first.data();
-          final firstName = data['firstName'] ?? '';
-          final firstLastName = data['firstLastName'] ?? '';
+          final firstName = (data['firstName'] ?? '').toString().trim();
+          final firstLastName =
+              (data['firstLastName'] ?? '').toString().trim();
           if (firstName.isNotEmpty) {
-            name = firstLastName.isNotEmpty ? '$firstName $firstLastName' : firstName;
+            name =
+                firstLastName.isNotEmpty ? '$firstName $firstLastName' : firstName;
           }
-          if (data['photoUrl'] != null && data['photoUrl'].toString().isNotEmpty) {
+          if (data['photoUrl'] != null &&
+              data['photoUrl'].toString().isNotEmpty) {
             photoUrl = data['photoUrl'];
           }
         }
@@ -93,6 +108,9 @@ class _LoginScreenState extends State<LoginScreen> {
           _savedUserSession = {
             'name': name,
             'email': email,
+            'authEmail': authEmail.isNotEmpty
+                ? authEmail
+                : (email.contains('@') ? email : ''),
             'photoUrl': photoUrl,
           };
           _checkingSession = false;
@@ -129,7 +147,6 @@ class _LoginScreenState extends State<LoginScreen> {
       backgroundColor: NesoColors.background,
       body: Stack(
         children: [
-          // Fondo oscuro con opacidad
           Positioned.fill(
             child: Opacity(
               opacity: 0.35,
@@ -142,8 +159,6 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
           ),
-
-          // Capa de degradado
           Positioned.fill(
             child: Container(
               decoration: BoxDecoration(
@@ -158,15 +173,15 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
           ),
-
-          // Contenido principal
           SafeArea(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
               child: _savedUserSession != null
                   ? QuickLoginWidget(
                       userName: _savedUserSession!['name'],
                       userEmail: _savedUserSession!['email'],
+                      authEmail: _savedUserSession!['authEmail'],
                       photoUrl: _savedUserSession!['photoUrl'],
                       onSwitchAccount: _clearAndSwitchAccount,
                     )
@@ -174,15 +189,12 @@ class _LoginScreenState extends State<LoginScreen> {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         const Spacer(flex: 2),
-
-                        // Logo NESO
                         Image.asset(
                           'assets/images/white_font_splash_screen.png',
                           width: 170,
                           fit: BoxFit.contain,
                         ),
                         const SizedBox(height: 16),
-
                         const Text(
                           'Tu tecnología y servicios en un solo lugar',
                           textAlign: TextAlign.center,
@@ -192,10 +204,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             fontWeight: FontWeight.w500,
                           ),
                         ),
-
                         const Spacer(flex: 3),
-
-                        // Botón de Google (Integrado con AuthNavigatorHelper)
                         SocialLoginButton(
                           icon: Icons.g_mobiledata_rounded,
                           iconColor: Colors.redAccent,
@@ -205,6 +214,22 @@ class _LoginScreenState extends State<LoginScreen> {
                             try {
                               final user = await authService.signInWithGoogle();
                               if (user != null && context.mounted) {
+                                final hasPassword = user.providerData.any(
+                                  (p) => p.providerId == 'password',
+                                );
+                                if (!hasPassword) {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => SetPasswordScreen(
+                                        verifiedEmail: user.email,
+                                        isGoogleSignIn: true,
+                                      ),
+                                    ),
+                                  );
+                                  return;
+                                }
+
                                 await AuthNavigatorHelper.checkProfileAndNavigate(
                                   context,
                                   user.uid,
@@ -216,15 +241,15 @@ class _LoginScreenState extends State<LoginScreen> {
                             } catch (e) {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('Error al conectar con Google: $e')),
+                                  SnackBar(
+                                      content: Text(
+                                          'Error al conectar con Google: $e')),
                                 );
                               }
                             }
                           },
                         ),
                         const SizedBox(height: 14),
-
-                        // Botón de Teléfono
                         SocialLoginButton(
                           icon: Icons.phone_android_rounded,
                           iconColor: NesoColors.primary,
@@ -239,8 +264,6 @@ class _LoginScreenState extends State<LoginScreen> {
                           },
                         ),
                         const SizedBox(height: 14),
-
-                        // Botón de Correo
                         SocialLoginButton(
                           icon: Icons.email_outlined,
                           iconColor: Colors.blueAccent,
@@ -254,9 +277,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             );
                           },
                         ),
-
                         const SizedBox(height: 24),
-
                         const Text(
                           'Al continuar, aceptas los Términos y Condiciones y la Política de Privacidad de NESO.',
                           textAlign: TextAlign.center,
@@ -265,7 +286,6 @@ class _LoginScreenState extends State<LoginScreen> {
                             fontSize: 11,
                           ),
                         ),
-
                         const Spacer(flex: 1),
                       ],
                     ),
