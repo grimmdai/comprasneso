@@ -93,7 +93,7 @@ class UserRepository {
         } on FirebaseAuthException catch (e) {
           if (e.code == 'provider-already-linked' ||
               e.code == 'credential-already-in-use') {
-            await current.updatePassword(cleanPassword);
+            await current?.updatePassword(cleanPassword);
           } else {
             rethrow;
           }
