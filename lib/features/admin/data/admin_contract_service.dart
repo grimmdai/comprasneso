@@ -76,49 +76,9 @@ class AdminContractService {
   }
 
   Future<void> rejectContractOrder(String docId) async {
-    final orderSnap =
-        await _firestore.collection('contract_orders').doc(docId).get();
-    final orderData = orderSnap.data();
-    final userId = (orderData?['userId'] ?? '').toString();
-
-    if (userId.isNotEmpty && userId != 'guest') {
-      final batch = _firestore.batch();
-      final userRef = _firestore.collection('users').doc(userId);
-
-      final txByContractId = await userRef
-          .collection('transactions')
-          .where('contractId', isEqualTo: docId)
-          .get();
-      for (final doc in txByContractId.docs) {
-        batch.delete(doc.reference);
-      }
-
-      final txByOrderId = await userRef
-          .collection('transactions')
-          .where('contractOrderId', isEqualTo: docId)
-          .get();
-      for (final doc in txByOrderId.docs) {
-        batch.delete(doc.reference);
-      }
-
-      final instSnap = await userRef
-          .collection('installments')
-          .where('contractId', isEqualTo: docId)
-          .get();
-      for (final doc in instSnap.docs) {
-        batch.delete(doc.reference);
-      }
-
-      batch.update(_firestore.collection('contract_orders').doc(docId), {
-        'status': 'rejected',
-        'rejectedAt': FieldValue.serverTimestamp(),
-      });
-      await batch.commit();
-    } else {
-      await _firestore.collection('contract_orders').doc(docId).update({
-        'status': 'rejected',
-        'rejectedAt': FieldValue.serverTimestamp(),
-      });
-    }
+    await _firestore.collection('contract_orders').doc(docId).update({
+      'status': 'rejected',
+      'rejectedAt': FieldValue.serverTimestamp(),
+    });
   }
 }
