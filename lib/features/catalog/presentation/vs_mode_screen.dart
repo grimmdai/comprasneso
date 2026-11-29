@@ -44,15 +44,22 @@ class _VsModeScreenState extends State<VsModeScreen> {
 
   DeviceSpecModel? _findSpec(String? modelName) {
     if (modelName == null || modelName.trim().isEmpty) return null;
+    final cleanName = modelName.trim().toLowerCase();
     final targetId = _specsService.normalizeModelId(modelName);
-    final targetLower = modelName.trim().toLowerCase();
+
     for (final spec in widget.catalogSpecs) {
-      if (_specsService.normalizeModelId(spec.model) == targetId ||
-          spec.model.trim().toLowerCase() == targetLower ||
-          spec.id == targetId) {
+      if (spec.model.trim().toLowerCase() == cleanName) {
         return spec;
       }
     }
+
+    for (final spec in widget.catalogSpecs) {
+      if (spec.id == targetId ||
+          _specsService.normalizeModelId(spec.model) == targetId) {
+        return spec;
+      }
+    }
+
     return null;
   }
 
@@ -281,7 +288,6 @@ class _VsModeScreenState extends State<VsModeScreen> {
       ];
     }
 
-    // Teléfonos ('phone')
     return [
       generalBar,
       VsComparisonBarCard(
@@ -464,7 +470,6 @@ class _VsModeScreenState extends State<VsModeScreen> {
       ];
     }
 
-    // Teléfonos ('phone')
     return [
       VsSpecDetailCard(
         icon: Icons.memory,

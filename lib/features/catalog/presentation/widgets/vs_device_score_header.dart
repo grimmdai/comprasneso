@@ -17,6 +17,7 @@ class VsDeviceScoreHeader extends StatelessWidget {
     final slug = modelName
         .toLowerCase()
         .trim()
+        .replaceAll('+', '_plus_')
         .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
         .replaceAll(RegExp(r'^_+|_+$'), '');
     return 'assets/devices/$slug.png';
