@@ -14,6 +14,7 @@ class DeviceSpecsService {
     return input
         .toLowerCase()
         .trim()
+        .replaceAll('+', '_plus_')
         .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
         .replaceAll(RegExp(r'^_+|_+$'), '');
   }
@@ -30,7 +31,8 @@ class DeviceSpecsService {
     final docId = normalizeModelId(modelName);
     if (docId.isEmpty) return null;
 
-    final directDoc = await _firestore.collection(collectionName).doc(docId).get();
+    final directDoc =
+        await _firestore.collection(collectionName).doc(docId).get();
     if (directDoc.exists && directDoc.data() != null) {
       return DeviceSpecModel.fromFirestore(directDoc.id, directDoc.data()!);
     }
