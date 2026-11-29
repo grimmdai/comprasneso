@@ -26,14 +26,18 @@ class AdminContractService {
     required String paymentMethod,
     required String reference,
   }) async {
-    await _firestore.collection('contract_orders').doc(docId).update({
+    final cleanUserId = userId.trim();
+    final batch = _firestore.batch();
+    final contractRef = _firestore.collection('contract_orders').doc(docId);
+
+    batch.update(contractRef, {
       'status': 'approved',
       'approvedAt': FieldValue.serverTimestamp(),
     });
 
-    if (userId.isNotEmpty && userId != 'guest') {
-      final batch = _firestore.batch();
-      final userRef = _firestore.collection('users').doc(userId);
+    if (cleanUserId.isNotEmpty && cleanUserId != 'guest') {
+      final userRef = _firestore.collection('users').doc(cleanUserId);
+      final now = DateTime.now();
 
       final txRef = userRef.collection('transactions').doc();
       batch.set(txRef, {
@@ -51,9 +55,27 @@ class AdminContractService {
       });
 
       if (installments > 0 && installmentAmountUSD > 0) {
+        final initialAmount = double.parse(amountUSD.toStringAsFixed(2));
+        if (initialAmount > 0) {
+          final initialInstRef = userRef.collection('installments').doc();
+          batch.set(initialInstRef, {
+            'contractId': docId,
+            'installmentIndex': 0,
+            'isInitialPayment': true,
+            'title': 'Cuota Inicial • $productName',
+            'amount': initialAmount,
+            'paidAmount': initialAmount,
+            'status': 'paid',
+            'paymentMethod': paymentMethod,
+            'paymentReference': reference,
+            'dueDate': Timestamp.fromDate(now),
+            'paidAt': FieldValue.serverTimestamp(),
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        }
+
         final isMonthly = paymentFrequency.toLowerCase().contains('mens');
         final stepDays = isMonthly ? 30 : 15;
-        final now = DateTime.now();
 
         for (int i = 1; i <= installments; i++) {
           final dueDate = now.add(Duration(days: stepDays * i));
@@ -70,9 +92,9 @@ class AdminContractService {
           });
         }
       }
-
-      await batch.commit();
     }
+
+    await batch.commit();
   }
 
   Future<void> rejectContractOrder(String docId) async {

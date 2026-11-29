@@ -4,6 +4,7 @@ import 'package:comprasneso/core/utils/admin_helper.dart';
 import 'package:comprasneso/features/auth/presentation/login_screen.dart';
 import '../data/admin_service.dart';
 import 'widgets/admin_command_center_widget.dart';
+import 'widgets/installment_semaphore_section.dart';
 import 'widgets/pending_contracts_section.dart';
 import 'widgets/pending_installments_section.dart';
 import 'widgets/pending_recharges_section.dart';
@@ -69,6 +70,10 @@ class AdminDashboardScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AdminCommandCenterWidget(adminService: _adminService),
+            const SizedBox(height: 20),
+            const Divider(color: Color(0xFF1A1D26), height: 1),
+            const SizedBox(height: 16),
+            const InstallmentSemaphoreSection(),
             const SizedBox(height: 20),
             const Divider(color: Color(0xFF1A1D26), height: 1),
             const SizedBox(height: 16),

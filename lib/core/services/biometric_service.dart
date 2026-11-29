@@ -10,6 +10,7 @@ class BiometricService {
     try {
       return await _auth.isDeviceSupported() || await _auth.canCheckBiometrics;
     } catch (e) {
+      debugPrint('Error verificando soporte biométrico/dispositivo: $e');
       return false;
     }
   }
@@ -18,18 +19,19 @@ class BiometricService {
     if (kIsWeb) return true;
     try {
       return await _auth.authenticate(
-        localizedReason: 'Autentícate para acceder a tu cuenta NESO',
+        localizedReason:
+            'Autentícate con biometría o clave del dispositivo para acceder a tu cuenta NESO',
         options: const AuthenticationOptions(
           stickyAuth: true,
-          biometricOnly: true,
+          biometricOnly: false,
           useErrorDialogs: true,
         ),
       );
     } on PlatformException catch (e) {
-      debugPrint('Error PlatformException biométrico: ${e.code} - ${e.message}');
+      debugPrint('Error PlatformException autenticación: ${e.code} - ${e.message}');
       return false;
     } catch (e) {
-      debugPrint('Error biométrico general: $e');
+      debugPrint('Error general de autenticación: $e');
       return false;
     }
   }

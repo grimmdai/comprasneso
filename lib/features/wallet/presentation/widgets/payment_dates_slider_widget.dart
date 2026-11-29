@@ -3,16 +3,15 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
 import 'package:comprasneso/features/wallet/data/installment_lifecycle_service.dart';
+import 'package:comprasneso/features/wallet/data/installment_semaphore_logic.dart';
 import 'package:comprasneso/features/wallet/presentation/installment_payment_screen.dart';
 import '../installments_calendar_screen.dart';
 
 class PaymentDatesSliderWidget extends StatelessWidget {
   const PaymentDatesSliderWidget({super.key});
 
-  List _generateNext30Days() {
+  List _generateNext30Days(DateTime today) {
     final daysList = [];
-    final now = DateTime.now();
-
     const weekdays = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
     const months = [
       'ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN',
@@ -20,13 +19,11 @@ class PaymentDatesSliderWidget extends StatelessWidget {
     ];
 
     for (var i = 0; i < 30; i++) {
-      final date = now.add(Duration(days: i));
-      final dayName = weekdays[date.weekday % 7];
-      final monthName = months[date.month - 1];
-
+      final date = today.add(Duration(days: i));
       daysList.add({
         'dateObj': date,
-        'dateLabel': '$dayName ${date.day} $monthName',
+        'dateLabel':
+            '${weekdays[date.weekday % 7]} ${date.day} ${months[date.month - 1]}',
         'isToday': i == 0,
       });
     }
@@ -36,9 +33,9 @@ class PaymentDatesSliderWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final currentUser = FirebaseAuth.instance.currentUser;
-    final daysList = _generateNext30Days();
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
+    final daysList = _generateNext30Days(today);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -48,7 +45,10 @@ class PaymentDatesSliderWidget extends StatelessWidget {
           children: [
             const Text(
               'Calendario de cuotas',
-              style: TextStyle(color: NesoColors.primary, fontSize: 14, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                  color: NesoColors.primary,
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold),
             ),
             TextButton(
               style: TextButton.styleFrom(
@@ -66,7 +66,10 @@ class PaymentDatesSliderWidget extends StatelessWidget {
               },
               child: const Text(
                 'Ver todo',
-                style: TextStyle(color: NesoColors.primary, fontSize: 12, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                    color: NesoColors.primary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600),
               ),
             ),
           ],
@@ -82,65 +85,38 @@ class PaymentDatesSliderWidget extends StatelessWidget {
               : const Stream.empty(),
           builder: (context, snapshot) {
             final docs = snapshot.hasData ? snapshot.data!.docs : const [];
-            final amountByDay = {};
-            final paidAmountByDay = {};
-            final statusByDay = {};
-            final pendingInstallments = [];
-            bool hasDueOrOverdueToday = false;
+            final eval = InstallmentSemaphoreLogic.evaluateInstallments(docs, today);
+            final pendingAmountByDay = eval['pendingAmountByDay'] as Map;
+            final paidAmountByDay = eval['paidAmountByDay'] as Map;
+            final statusByDay = eval['statusByDay'] as Map;
+            final pendingInstallments = eval['pendingInstallments'] as List;
 
-            for (final doc in docs) {
-              final raw = doc.data();
-              if (raw is! Map) continue;
-              final data = Map.from(raw);
-              data['id'] = doc.id;
+            final paidToday = eval['paidToday'] == true;
+            final paidTodayAmount =
+                InstallmentLifecycleService.toDouble(eval['paidTodayAmount']);
+            final minOverdueDaysAgo = eval['minOverdueDaysAgo'] as int?;
+            final overdueDate = eval['overdueDate'] as DateTime?;
+            final hasDueToday = eval['hasDueToday'] == true;
+            final todayDueDate = eval['todayDueDate'] as DateTime?;
+            final minDaysUntilDueSoon = eval['minDaysUntilDueSoon'] as int?;
+            final dueSoonDate = eval['dueSoonDate'] as DateTime?;
 
-              final status = (data['status'] ?? 'pending').toString().toLowerCase();
-              if (status == 'rescinded' || status == 'cancelled') continue;
+            final hasAlert = minOverdueDaysAgo != null ||
+                hasDueToday ||
+                minDaysUntilDueSoon != null ||
+                paidToday;
 
-              final amt = InstallmentLifecycleService.toDouble(data['amount']);
-              final paidAmt = InstallmentLifecycleService.toDouble(data['paidAmount']);
-              final isPaid = status == 'paid' || (amt > 0 && paidAmt >= amt - 0.009);
-              final remainingAmt = isPaid ? 0.0 : (amt - paidAmt).clamp(0.0, double.infinity);
-
-              final rawTs = data['dueDate'];
-              if (rawTs is Timestamp) {
-                final dt = rawTs.toDate();
-                final dueDay = DateTime(dt.year, dt.month, dt.day);
-                final key = '${dt.year}-${dt.month}-${dt.day}';
-
-                if (isPaid) {
-                  paidAmountByDay[key] = (paidAmountByDay[key] ?? 0.0) + amt;
-                  if (statusByDay[key] != 'overdue' && statusByDay[key] != 'pending') {
-                    statusByDay[key] = 'paid';
-                  }
-                } else if (remainingAmt > 0) {
-                  amountByDay[key] = (amountByDay[key] ?? 0.0) + remainingAmt;
-                  final itemCopy = Map.from(data);
-                  itemCopy['remainingAmount'] = remainingAmt;
-                  pendingInstallments.add(itemCopy);
-
-                  if (dueDay.isBefore(today)) {
-                    statusByDay[key] = 'overdue';
-                    hasDueOrOverdueToday = true;
-                  } else {
-                    if (statusByDay[key] != 'overdue') {
-                      statusByDay[key] = 'pending';
-                    }
-                    if (dueDay.isAtSameMomentAs(today)) {
-                      hasDueOrOverdueToday = true;
-                    }
-                  }
-                }
-              }
-            }
-
-            final hasPendingInstallments = pendingInstallments.isNotEmpty;
+            final alertColor = minOverdueDaysAgo != null
+                ? Colors.redAccent
+                : (paidToday && !hasDueToday && minDaysUntilDueSoon == null
+                    ? Colors.greenAccent
+                    : Colors.amberAccent);
 
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(
-                  height: 60,
+                  height: 62,
                   child: ListView.builder(
                     scrollDirection: Axis.horizontal,
                     itemCount: daysList.length,
@@ -148,10 +124,12 @@ class PaymentDatesSliderWidget extends StatelessWidget {
                       final dayInfo = daysList[index] as Map;
                       final dateObj = dayInfo['dateObj'] as DateTime;
                       final isToday = dayInfo['isToday'] == true;
-                      final dayKey = '${dateObj.year}-${dateObj.month}-${dateObj.day}';
-                      final dayStatus = statusByDay[dayKey];
-                      final pendingAmt = InstallmentLifecycleService.toDouble(amountByDay[dayKey]);
-                      final paidAmt = InstallmentLifecycleService.toDouble(paidAmountByDay[dayKey]);
+                      final key = InstallmentSemaphoreLogic.dayKey(dateObj);
+                      final dayStatus = statusByDay[key];
+                      final pendingAmt =
+                          InstallmentLifecycleService.toDouble(pendingAmountByDay[key]);
+                      final paidAmt =
+                          InstallmentLifecycleService.toDouble(paidAmountByDay[key]);
 
                       Color accentColor = NesoColors.primary;
                       Color bgColor = isToday
@@ -161,7 +139,15 @@ class PaymentDatesSliderWidget extends StatelessWidget {
 
                       if (dayStatus == 'overdue' && pendingAmt > 0) {
                         accentColor = Colors.redAccent;
-                        bgColor = Colors.redAccent.withValues(alpha: 0.16);
+                        bgColor = Colors.redAccent.withValues(alpha: 0.18);
+                        labelText = 'Venc. \$${pendingAmt.toStringAsFixed(2)}';
+                      } else if (dayStatus == 'due_today' && pendingAmt > 0) {
+                        accentColor = Colors.amberAccent;
+                        bgColor = Colors.amberAccent.withValues(alpha: 0.18);
+                        labelText = 'Hoy \$${pendingAmt.toStringAsFixed(2)}';
+                      } else if (dayStatus == 'due_soon' && pendingAmt > 0) {
+                        accentColor = Colors.amberAccent;
+                        bgColor = Colors.amberAccent.withValues(alpha: 0.18);
                         labelText = '\$${pendingAmt.toStringAsFixed(2)}';
                       } else if (dayStatus == 'pending' && pendingAmt > 0) {
                         accentColor = NesoColors.primary;
@@ -174,9 +160,10 @@ class PaymentDatesSliderWidget extends StatelessWidget {
                       }
 
                       return Container(
-                        width: 88,
+                        width: 92,
                         margin: const EdgeInsets.only(right: 8),
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 6),
                         decoration: BoxDecoration(
                           color: bgColor,
                           borderRadius: BorderRadius.circular(10),
@@ -184,16 +171,20 @@ class PaymentDatesSliderWidget extends StatelessWidget {
                             color: (dayStatus != null || isToday)
                                 ? accentColor
                                 : const Color(0xFF2A2A2A),
-                            width: (dayStatus != null || isToday) ? 1.3 : 1.0,
+                            width: (dayStatus != null || isToday) ? 1.4 : 1.0,
                           ),
                         ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              isToday ? 'HOY ${dateObj.day}' : '${dayInfo['dateLabel']}',
+                              isToday
+                                  ? 'HOY ${dateObj.day}'
+                                  : '${dayInfo['dateLabel']}',
                               style: TextStyle(
-                                color: isToday ? accentColor : NesoColors.textMuted,
+                                color: isToday
+                                    ? accentColor
+                                    : NesoColors.textMuted,
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -205,7 +196,7 @@ class PaymentDatesSliderWidget extends StatelessWidget {
                               labelText,
                               style: TextStyle(
                                 color: accentColor,
-                                fontSize: 11,
+                                fontSize: 10.5,
                                 fontWeight: FontWeight.bold,
                               ),
                               maxLines: 1,
@@ -218,7 +209,54 @@ class PaymentDatesSliderWidget extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                if (!hasPendingInstallments)
+                if (hasAlert)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: alertColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(8),
+                      border:
+                          Border.all(color: alertColor.withValues(alpha: 0.55)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          minOverdueDaysAgo != null
+                              ? Icons.error_outline_rounded
+                              : (paidToday &&
+                                      !hasDueToday &&
+                                      minDaysUntilDueSoon == null
+                                  ? Icons.check_circle_outline_rounded
+                                  : Icons.schedule_rounded),
+                          color: alertColor,
+                          size: 16,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            InstallmentSemaphoreLogic.buildClearNarrative(
+                              paidToday: paidToday,
+                              paidTodayAmount: paidTodayAmount,
+                              minOverdueDaysAgo: minOverdueDaysAgo,
+                              overdueDate: overdueDate,
+                              hasDueToday: hasDueToday,
+                              todayDueDate: todayDueDate,
+                              minDaysUntilDueSoon: minDaysUntilDueSoon,
+                              dueSoonDate: dueSoonDate,
+                            ),
+                            style: TextStyle(
+                              color: alertColor,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (pendingInstallments.isEmpty)
                   const Center(
                     child: Text(
                       'No posee cuotas pendientes',
@@ -229,41 +267,21 @@ class PaymentDatesSliderWidget extends StatelessWidget {
                       ),
                     ),
                   )
-                else ...[
-                  if (hasDueOrOverdueToday)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.orangeAccent.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.orangeAccent.withValues(alpha: 0.5)),
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(Icons.notifications_active_rounded, color: Colors.orangeAccent, size: 15),
-                          SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              'Tienes cuota activa por vencer o vencer hoy (7 días de prórroga antes de rescisión).',
-                              style: TextStyle(color: Colors.orangeAccent, fontSize: 11),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                else
                   SizedBox(
                     height: 38,
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: NesoColors.primary,
                         foregroundColor: Colors.black,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
                       ),
                       icon: const Icon(Icons.payments_rounded, size: 18),
                       label: const Text(
                         'Pagar cuota',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                       onPressed: () {
                         Navigator.push(
@@ -277,7 +295,6 @@ class PaymentDatesSliderWidget extends StatelessWidget {
                       },
                     ),
                   ),
-                ],
               ],
             );
           },
