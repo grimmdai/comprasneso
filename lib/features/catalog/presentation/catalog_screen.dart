@@ -21,10 +21,14 @@ class CatalogScreen extends StatefulWidget {
   State<CatalogScreen> createState() => _CatalogScreenState();
 }
 
-class _CatalogScreenState extends State<CatalogScreen> {
+class _CatalogScreenState extends State<CatalogScreen>
+    with AutomaticKeepAliveClientMixin {
   final CatalogRepository _catalogRepository = CatalogRepository();
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+
+  late final Stream<List<Product>> _productsStream;
+  late final Stream<List<Product>> _featuredStream;
 
   String selectedFilter = 'Todos';
   PriceBracket selectedPriceBracket = PriceBracket.all;
@@ -33,10 +37,33 @@ class _CatalogScreenState extends State<CatalogScreen> {
   final List<ProductGroup> _compareSelection = [];
 
   @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _productsStream = _catalogRepository.getProductsStream();
+    _featuredStream = _catalogRepository.getFeaturedProductsStream();
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _preserveScrollOffset(double? offset) {
+    if (offset == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      final position = _scrollController.position;
+      if (!position.hasContentDimensions) return;
+      final target = offset.clamp(0.0, position.maxScrollExtent);
+      if ((position.pixels - target).abs() > 0.5) {
+        _scrollController.jumpTo(target);
+      }
+    });
   }
 
   void _resetAllFilters() {
@@ -85,22 +112,15 @@ class _CatalogScreenState extends State<CatalogScreen> {
           _compareSelection.indexWhere((item) => item.baseName == group.baseName);
       if (existingIndex != -1) {
         _compareSelection.removeAt(existingIndex);
-        return;
+      } else {
+        if (_compareSelection.length >= 2) {
+          _compareSelection.removeAt(0);
+        }
+        _compareSelection.add(group);
       }
-      if (_compareSelection.length >= 2) {
-        _compareSelection.removeAt(0);
-      }
-      _compareSelection.add(group);
     });
 
-    if (currentOffset != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scrollController.hasClients) {
-          final maxExtent = _scrollController.position.maxScrollExtent;
-          _scrollController.jumpTo(currentOffset.clamp(0.0, maxExtent));
-        }
-      });
-    }
+    _preserveScrollOffset(currentOffset);
   }
 
   void _openCompareSheet() {
@@ -126,6 +146,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
+
     return Scaffold(
       backgroundColor: NesoColors.background,
       body: SafeArea(
@@ -133,9 +155,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
         child: Stack(
           children: [
             StreamBuilder<List<Product>>(
-              stream: _catalogRepository.getProductsStream(),
+              stream: _productsStream,
               builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData) {
                   return const Center(
                     child: CircularProgressIndicator(color: NesoColors.primary),
                   );
@@ -168,7 +191,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   key: const PageStorageKey<String>('neso_catalog_scroll'),
                   controller: _scrollController,
                   slivers: [
-                    // Espacio superior para que el contenido inicie debajo de la barra flotante
                     const SliverToBoxAdapter(
                       child: SizedBox(height: 68),
                     ),
@@ -191,7 +213,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     if (showFeatured)
                       SliverToBoxAdapter(
                         child: StreamBuilder<List<Product>>(
-                          stream: _catalogRepository.getFeaturedProductsStream(),
+                          stream: _featuredStream,
                           builder: (context, featuredSnap) {
                             final featured = featuredSnap.data ?? const [];
                             return CatalogFeaturedCarousel(
@@ -272,8 +294,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 );
               },
             ),
-
-            // Barra de búsqueda flotante superior con glassmorphism
             Positioned(
               top: 0,
               left: 0,
@@ -293,8 +313,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 },
               ),
             ),
-
-            // Píldora flotante de Comparar estilo glassmorphism sobre la barra inferior
             if (_compareSelection.isNotEmpty)
               Positioned(
                 left: 24,
@@ -366,7 +384,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
                               color: NesoColors.textMuted,
                             ),
                             onPressed: () {
+                              final offset = _scrollController.hasClients
+                                  ? _scrollController.offset
+                                  : null;
                               setState(() => _compareSelection.clear());
+                              _preserveScrollOffset(offset);
                             },
                           ),
                         ],
