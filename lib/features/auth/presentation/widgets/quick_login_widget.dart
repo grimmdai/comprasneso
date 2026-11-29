@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
 import 'package:comprasneso/features/auth/data/auth_navigator_helper.dart';
+import 'package:comprasneso/features/auth/data/auth_service.dart';
 import 'package:comprasneso/features/auth/data/session_service.dart';
 import 'package:comprasneso/features/auth/data/user_repository.dart';
 import 'package:comprasneso/core/services/biometric_service.dart';
@@ -219,11 +220,14 @@ class _QuickLoginWidgetState extends State<QuickLoginWidget> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final cachedPass = prefs.getString('neso_cached_pass');
+      final biometricEnabled = prefs.getBool('neso_biometric_enabled') ?? false;
+      final isGoogleLinked = prefs.getBool('neso_google_linked') ?? false;
+      final effectiveEmail = _effectiveAuthEmail();
 
       if (cachedPass != null && cachedPass.isNotEmpty) {
         UserCredential userCredential =
             await FirebaseAuth.instance.signInWithEmailAndPassword(
-          email: _effectiveAuthEmail(),
+          email: effectiveEmail,
           password: cachedPass,
         );
 
@@ -236,6 +240,22 @@ class _QuickLoginWidgetState extends State<QuickLoginWidget> {
             userName: widget.userName,
             email: widget.userEmail,
             photoUrl: widget.photoUrl,
+          );
+          return;
+        }
+      }
+
+      if ((biometricEnabled || isGoogleLinked) &&
+          effectiveEmail.contains('@') &&
+          !effectiveEmail.endsWith('@neso.local')) {
+        final googleUser = await AuthService().signInWithGoogle();
+        if (googleUser != null && mounted) {
+          await AuthNavigatorHelper.checkProfileAndNavigate(
+            context,
+            googleUser.uid,
+            userName: googleUser.displayName ?? widget.userName,
+            email: googleUser.email ?? widget.userEmail,
+            photoUrl: googleUser.photoURL ?? widget.photoUrl,
           );
           return;
         }

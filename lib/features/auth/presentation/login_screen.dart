@@ -5,6 +5,7 @@ import 'package:comprasneso/core/constants/app_colors.dart';
 import 'package:comprasneso/features/auth/data/auth_service.dart';
 import 'package:comprasneso/features/auth/data/session_service.dart';
 import 'package:comprasneso/features/auth/data/auth_navigator_helper.dart';
+import 'package:comprasneso/features/auth/data/biometric_prompt_helper.dart';
 import 'phone_login_screen.dart';
 import 'email_login_screen.dart';
 import 'set_password_screen.dart';
@@ -230,6 +231,16 @@ class _LoginScreenState extends State<LoginScreen> {
                                   return;
                                 }
 
+                                await BiometricPromptHelper.promptAfterLogin(
+                                  context,
+                                  name: user.displayName ?? 'Usuario NESO',
+                                  email: user.email ?? '',
+                                  authEmail: user.email,
+                                  photoUrl: user.photoURL,
+                                  isGoogleAccount: true,
+                                );
+
+                                if (!context.mounted) return;
                                 await AuthNavigatorHelper.checkProfileAndNavigate(
                                   context,
                                   user.uid,
