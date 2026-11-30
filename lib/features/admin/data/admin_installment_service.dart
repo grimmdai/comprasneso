@@ -13,6 +13,32 @@ class AdminInstallmentService {
         .snapshots();
   }
 
+  Future<void> _queueNotification({
+    required String userId,
+    required String title,
+    required String body,
+    required String status,
+    Map<String, dynamic>? extraData,
+  }) async {
+    final cleanUserId = userId.trim();
+    if (cleanUserId.isEmpty || cleanUserId == 'guest') return;
+
+    await _firestore
+        .collection('users')
+        .doc(cleanUserId)
+        .collection('notifications')
+        .add({
+      'title': title,
+      'body': body,
+      'type': 'installment',
+      'status': status,
+      'read': false,
+      'pushSent': false,
+      'createdAt': FieldValue.serverTimestamp(),
+      if (extraData != null) ...extraData,
+    });
+  }
+
   Future<void> approveInstallmentPayment({
     required String docId,
     required Map<String, dynamic> paymentData,
@@ -133,13 +159,36 @@ class AdminInstallmentService {
       });
 
       await batch.commit();
+
+      await _queueNotification(
+        userId: userId,
+        title: '¡Pago de Cuota Aprobado!',
+        body:
+            'Se acreditó tu abono de \$${amountUSD.toStringAsFixed(2)} USD a tu plan de cuotas.',
+        status: 'approved',
+        extraData: {'paymentId': docId, 'contractId': contractId},
+      );
     }
   }
 
   Future<void> rejectInstallmentPayment(String docId) async {
-    await _firestore.collection('installment_payments').doc(docId).update({
+    final paymentRef = _firestore.collection('installment_payments').doc(docId);
+    final snap = await paymentRef.get();
+    final data = snap.data() ?? const <String, dynamic>{};
+    final userId = (data['userId'] ?? '').toString();
+
+    await paymentRef.update({
       'status': 'rejected',
       'rejectedAt': FieldValue.serverTimestamp(),
     });
+
+    await _queueNotification(
+      userId: userId,
+      title: 'Pago de Cuota Rechazado',
+      body:
+          'No pudimos validar el pago de tu cuota. Verifica el comprobante o contacta a soporte.',
+      status: 'rejected',
+      extraData: {'paymentId': docId},
+    );
   }
 }
