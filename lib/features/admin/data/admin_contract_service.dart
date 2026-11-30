@@ -92,15 +92,52 @@ class AdminContractService {
           });
         }
       }
+
+      final notifRef = userRef.collection('notifications').doc();
+      batch.set(notifRef, {
+        'title': '¡Contrato y Pago Aprobados!',
+        'body':
+            'Tu orden para $productName ($variantLabel) fue aprobada en NESO.',
+        'type': 'contract',
+        'status': 'approved',
+        'contractId': docId,
+        'read': false,
+        'pushSent': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
     }
 
     await batch.commit();
   }
 
   Future<void> rejectContractOrder(String docId) async {
-    await _firestore.collection('contract_orders').doc(docId).update({
+    final contractRef = _firestore.collection('contract_orders').doc(docId);
+    final snap = await contractRef.get();
+    final data = snap.data() ?? const <String, dynamic>{};
+    final userId = (data['userId'] ?? '').toString().trim();
+    final productName = (data['productName'] ?? 'tu equipo').toString();
+
+    await contractRef.update({
       'status': 'rejected',
       'rejectedAt': FieldValue.serverTimestamp(),
     });
+
+    if (userId.isNotEmpty && userId != 'guest') {
+      await _firestore
+          .collection('users')
+          .doc(userId)
+          .collection('notifications')
+          .add({
+        'title': 'Contrato o Pago Rechazado',
+        'body':
+            'No pudimos aprobar tu solicitud para $productName. Contacta a soporte.',
+        'type': 'contract',
+        'status': 'rejected',
+        'contractId': docId,
+        'read': false,
+        'pushSent': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
   }
 }
