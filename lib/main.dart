@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:comprasneso/features/auth/presentation/widgets/session_manager_widget.dart';
 import 'package:comprasneso/core/services/local_notification_service.dart';
 import 'package:comprasneso/core/services/push_notification_service.dart';
@@ -11,15 +10,19 @@ import 'features/auth/presentation/splash_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      systemNavigationBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-      systemNavigationBarIconBrightness: Brightness.light,
-    ),
-  );
-  SystemChrome.setEnabledSystemUIMode(SystemChrome.setEnabledSystemUIMode as SystemUiMode);
+  try {
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        systemNavigationBarIconBrightness: Brightness.light,
+      ),
+    );
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  } catch (e) {
+    debugPrint('Error configurando SystemChrome: $e');
+  }
 
   try {
     if (Firebase.apps.isEmpty) {
@@ -40,11 +43,6 @@ void main() async {
 
   if (!kIsWeb) {
     try {
-      final androidPlugin = FlutterLocalNotificationsPlugin()
-          .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>();
-      await androidPlugin?.requestNotificationsPermission();
-
       await LocalNotificationService.initialize();
       await PushNotificationService.initialize();
     } catch (e) {
