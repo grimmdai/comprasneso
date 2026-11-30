@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart'; // <-- 1. Importante para usar kIsWeb
+import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:comprasneso/features/auth/presentation/widgets/session_manager_widget.dart';
 import 'package:comprasneso/core/services/local_notification_service.dart';
+import 'package:comprasneso/core/services/push_notification_service.dart';
 import 'features/auth/presentation/splash_screen.dart';
 
 void main() async {
@@ -17,7 +19,7 @@ void main() async {
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
-  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setEnabledSystemUIMode(SystemChrome.setEnabledSystemUIMode as SystemUiMode);
 
   try {
     if (Firebase.apps.isEmpty) {
@@ -36,12 +38,17 @@ void main() async {
     debugPrint('Error al inicializar Firebase: $e');
   }
 
-  // 2. Inicializar notificaciones locales SÓLO si NO estamos en Web (evita el bloqueo en negro)
   if (!kIsWeb) {
     try {
+      final androidPlugin = FlutterLocalNotificationsPlugin()
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>();
+      await androidPlugin?.requestNotificationsPermission();
+
       await LocalNotificationService.initialize();
+      await PushNotificationService.initialize();
     } catch (e) {
-      debugPrint('Error al inicializar notificaciones locales: $e');
+      debugPrint('Error al inicializar notificaciones: $e');
     }
   }
 
