@@ -6,7 +6,7 @@ class LocalNotificationService {
 
   static Future<void> initialize() async {
     const AndroidInitializationSettings initializationSettingsAndroid =
-        AndroidInitializationSettings('@mipmap/ic_launcher');
+        AndroidInitializationSettings('ic_stat_neso');
 
     const InitializationSettings initializationSettings =
         InitializationSettings(android: initializationSettingsAndroid);
@@ -26,6 +26,7 @@ class LocalNotificationService {
       channelDescription: 'Canal para avisos de recargas y estados de wallet',
       importance: Importance.max,
       priority: Priority.high,
+      icon: 'ic_stat_neso',
     );
 
     const NotificationDetails platformChannelSpecifics =
