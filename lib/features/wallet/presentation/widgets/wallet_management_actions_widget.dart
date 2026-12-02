@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
+import 'package:comprasneso/features/wallet/presentation/client_support_tickets_screen.dart';
 
 class WalletManagementActionsWidget extends StatelessWidget {
   final VoidCallback onGamingAccountsTap;
@@ -14,6 +15,15 @@ class WalletManagementActionsWidget extends StatelessWidget {
     required this.onShippingAddressesTap,
     this.onSupportTap,
   });
+
+  void _openSupportTickets(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const ClientSupportTicketsScreen(),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,16 +66,14 @@ class WalletManagementActionsWidget extends StatelessWidget {
           onTap: onShippingAddressesTap,
         ),
 
-        if (onSupportTap != null) ...[
-          const SizedBox(height: 8),
-          _buildActionTile(
-            icon: Icons.support_agent_rounded,
-            title: 'Soporte NESO',
-            subtitle: 'Chatea directo con nuestro equipo',
-            isProtected: false,
-            onTap: onSupportTap!,
-          ),
-        ],
+        const SizedBox(height: 8),
+        _buildActionTile(
+          icon: Icons.support_agent_rounded,
+          title: 'Soporte NESO',
+          subtitle: 'Revisa tus tickets o abre una nueva consulta',
+          isProtected: false,
+          onTap: () => _openSupportTickets(context),
+        ),
       ],
     );
   }
