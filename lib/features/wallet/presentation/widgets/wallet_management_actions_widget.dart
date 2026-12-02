@@ -5,12 +5,14 @@ class WalletManagementActionsWidget extends StatelessWidget {
   final VoidCallback onGamingAccountsTap;
   final VoidCallback onPaymentMethodsTap;
   final VoidCallback onShippingAddressesTap;
+  final VoidCallback? onSupportTap;
 
   const WalletManagementActionsWidget({
     super.key,
     required this.onGamingAccountsTap,
     required this.onPaymentMethodsTap,
     required this.onShippingAddressesTap,
+    this.onSupportTap,
   });
 
   @override
@@ -28,7 +30,6 @@ class WalletManagementActionsWidget extends StatelessWidget {
         ),
         const SizedBox(height: 10),
 
-        // 1. Cuentas de Videojuegos y Plataformas (Protegido por Biometría)
         _buildActionTile(
           icon: Icons.sports_esports_rounded,
           title: 'Cuentas de Videojuegos',
@@ -38,7 +39,6 @@ class WalletManagementActionsWidget extends StatelessWidget {
         ),
         const SizedBox(height: 8),
 
-        // 2. Métodos de Pago y Cobro
         _buildActionTile(
           icon: Icons.account_balance_rounded,
           title: 'Métodos de Pago y Cobro',
@@ -48,7 +48,6 @@ class WalletManagementActionsWidget extends StatelessWidget {
         ),
         const SizedBox(height: 8),
 
-        // 3. Direcciones de Envío
         _buildActionTile(
           icon: Icons.local_shipping_rounded,
           title: 'Direcciones de Envío',
@@ -56,6 +55,17 @@ class WalletManagementActionsWidget extends StatelessWidget {
           isProtected: false,
           onTap: onShippingAddressesTap,
         ),
+
+        if (onSupportTap != null) ...[
+          const SizedBox(height: 8),
+          _buildActionTile(
+            icon: Icons.support_agent_rounded,
+            title: 'Soporte NESO',
+            subtitle: 'Chatea directo con nuestro equipo',
+            isProtected: false,
+            onTap: onSupportTap!,
+          ),
+        ],
       ],
     );
   }
