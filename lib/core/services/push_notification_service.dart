@@ -18,7 +18,8 @@ class PushNotificationService {
   static Future<void> initialize() async {
     if (kIsWeb || _initialized) return;
     if (Firebase.apps.isEmpty) {
-      debugPrint('Firebase no está inicializado; se omite PushNotificationService.');
+      debugPrint(
+          'Firebase no está inicializado; se omite PushNotificationService.');
       return;
     }
 
@@ -47,10 +48,14 @@ class PushNotificationService {
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
         final notif = message.notification;
         if (notif != null) {
+          final bool? isApproved =
+              _resolveApprovalStatus(message.data, notif.title);
+
           LocalNotificationService.showNotification(
             id: message.hashCode & 0x7FFFFFFF,
             title: notif.title ?? 'NESO',
             body: notif.body ?? '',
+            isApproved: isApproved,
           );
         }
       });
@@ -58,6 +63,39 @@ class PushNotificationService {
       _initialized = false;
       debugPrint('Error en PushNotificationService.initialize: $e');
     }
+  }
+
+  static bool? _resolveApprovalStatus(
+    Map<String, dynamic> data,
+    String? title,
+  ) {
+    final rawStatus = (data['status'] ??
+            data['type'] ??
+            data['event'] ??
+            '')
+        .toString()
+        .toLowerCase()
+        .trim();
+
+    if (rawStatus.contains('aprob') ||
+        rawStatus.contains('approv') ||
+        rawStatus.contains('accept') ||
+        rawStatus.contains('valid')) {
+      return true;
+    }
+
+    if (rawStatus.contains('rechaz') ||
+        rawStatus.contains('reject') ||
+        rawStatus.contains('declin') ||
+        rawStatus.contains('fail')) {
+      return false;
+    }
+
+    final normalizedTitle = (title ?? '').toLowerCase();
+    if (normalizedTitle.contains('aprob')) return true;
+    if (normalizedTitle.contains('rechaz')) return false;
+
+    return null;
   }
 
   static Future<void> syncTokenForCurrentUser() async {
