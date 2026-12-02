@@ -1,43 +1,76 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:comprasneso/features/auth/presentation/widgets/session_manager_widget.dart';
+import 'package:comprasneso/core/services/local_notification_service.dart';
+import 'package:comprasneso/core/services/push_notification_service.dart';
+import 'features/auth/presentation/splash_screen.dart';
 
-void main() => runApp(MyApp());
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-  // This widget is the root of your application.
+  try {
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        systemNavigationBarIconBrightness: Brightness.light,
+      ),
+    );
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  } catch (e) {
+    debugPrint('Error configurando SystemChrome: $e');
+  }
+
+  try {
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp(
+        options: const FirebaseOptions(
+          apiKey: "AIzaSyB7DZyZcCJknmr3nP-pPUAPK3wIBWGI7aA",
+          appId: "1:361841113097:web:e20cbe4824b574e88620d8",
+          messagingSenderId: "361841113097",
+          projectId: "compras-neso-app",
+          authDomain: "compras-neso-app.firebaseapp.com",
+          storageBucket: "compras-neso-app.firebasestorage.app",
+        ),
+      );
+    }
+  } catch (e) {
+    debugPrint('Error al inicializar Firebase: $e');
+  }
+
+  if (!kIsWeb) {
+    try {
+      await LocalNotificationService.initialize();
+      await PushNotificationService.initialize();
+    } catch (e) {
+      debugPrint('Error al inicializar notificaciones: $e');
+    }
+  }
+
+  runApp(
+    const SessionManagerWidget(
+      child: ComprasNesoApp(),
+    ),
+  );
+}
+
+class ComprasNesoApp extends StatelessWidget {
+  const ComprasNesoApp({super.key});
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      // Application name
-      title: 'Flutter Hello World',
-      // Application theme data, you can set the colors for the application as
-      // you want
+      title: 'NESO',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        // useMaterial3: false,
-        primarySwatch: Colors.blue,
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: const Color(0xFF0F0F0F),
+        primaryColor: const Color(0xFFFAC117),
       ),
-      // A widget which will be started on application startup
-      home: MyHomePage(title: 'Flutter Demo Home Page'),
-    );
-  }
-}
-
-class MyHomePage extends StatelessWidget {
-  final String title;
-  const MyHomePage({super.key, required this.title});  
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        // The title text which will be shown on the action bar
-        title: Text(title),
-      ),
-      body: Center(
-        child: Text(
-          'Hello, World!',
-        ),
-      ),
+      home: const SplashScreen(),
     );
   }
 }
