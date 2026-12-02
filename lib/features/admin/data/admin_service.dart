@@ -36,6 +36,15 @@ class AdminService {
         reference: reference,
       );
 
+  Future<void> finalizeRecharge({
+    required String docId,
+    required Map<String, dynamic> rechargeData,
+  }) =>
+      _rechargeService.finalizeRecharge(
+        docId: docId,
+        rechargeData: rechargeData,
+      );
+
   Future<void> rejectRecharge(String docId) =>
       _rechargeService.rejectRecharge(docId);
 

@@ -9,8 +9,28 @@ class AdminRechargeService {
   Stream<QuerySnapshot> getPendingRechargesStream() {
     return _firestore
         .collection('wallet_recharges')
-        .where('status', isEqualTo: 'pending')
-        .snapshots();
+        .where('status', whereIn: ['pending', 'awaiting_finalization']).snapshots();
+  }
+
+  bool _isExternalOrGameRecharge(Map<String, dynamic> data) {
+    final type = (data['type'] ?? '').toString().toLowerCase().trim();
+    final serviceName = (data['serviceName'] ?? '').toString().trim();
+    final packageTitle = (data['packageTitle'] ?? '').toString().trim();
+
+    if (serviceName.isNotEmpty || packageTitle.isNotEmpty) return true;
+    if (type.contains('juego') ||
+        type.contains('game') ||
+        type.contains('extern') ||
+        type.contains('servicio')) {
+      return true;
+    }
+    return false;
+  }
+
+  bool _wasPaidWithWallet(Map<String, dynamic> data) {
+    final receipt = (data['receiptBase64'] ?? '').toString().trim();
+    final method = (data['paymentMethod'] ?? '').toString().toLowerCase().trim();
+    return receipt == 'SALDO_WALLET' || method.contains('wallet');
   }
 
   Future<void> _queueUserNotification({
@@ -52,44 +72,99 @@ class AdminRechargeService {
     final rechargeSnap = await rechargeRef.get();
     final rechargeData = rechargeSnap.data() ?? const <String, dynamic>{};
 
-    await rechargeRef.update({'status': 'approved'});
+    final resolvedUserId =
+        userId.trim().isNotEmpty ? userId.trim() : (rechargeData['userId'] ?? '').toString();
+    final isExternal = _isExternalOrGameRecharge(rechargeData);
+    final paidWithWallet = _wasPaidWithWallet(rechargeData);
 
-    final userDocRef = _firestore.collection('users').doc(userId);
-    await _firestore.runTransaction((transaction) async {
-      final snapshot = await transaction.get(userDocRef);
-      double currentBalance = 0.0;
-      if (snapshot.exists) {
-        final data = snapshot.data() as Map<String, dynamic>;
-        currentBalance =
-            (data['balance'] ?? data['walletBalance'] ?? 0.0).toDouble();
-      }
-      transaction.update(userDocRef, {'balance': currentBalance + amountUSD});
+    final nextStatus = isExternal ? 'awaiting_finalization' : 'approved';
+    await rechargeRef.update({
+      'status': nextStatus,
+      'approvedAt': FieldValue.serverTimestamp(),
     });
 
-    final txRef = userDocRef.collection('transactions').doc();
-    await txRef.set({
-      'txId': txRef.id,
-      'amount': amountUSD,
-      'amountVES': amountVES,
-      'paymentMethod': paymentMethod,
-      'reference': reference,
-      'type': 'Recarga Acreditada',
-      'description': 'Recarga aprobada por administración NESO',
-      'date': FieldValue.serverTimestamp(),
+    final userDocRef = _firestore.collection('users').doc(resolvedUserId);
+
+    if (!isExternal && !paidWithWallet) {
+      await _firestore.runTransaction((transaction) async {
+        final snapshot = await transaction.get(userDocRef);
+        double currentBalance = 0.0;
+        if (snapshot.exists) {
+          final data = snapshot.data() as Map<String, dynamic>;
+          currentBalance =
+              (data['balance'] ?? data['walletBalance'] ?? 0.0).toDouble();
+        }
+        transaction.update(userDocRef, {'balance': currentBalance + amountUSD});
+      });
+
+      final txRef = userDocRef.collection('transactions').doc();
+      await txRef.set({
+        'txId': txRef.id,
+        'amount': amountUSD,
+        'amountVES': amountVES,
+        'paymentMethod': paymentMethod,
+        'reference': reference,
+        'type': 'Recarga Acreditada',
+        'description': 'Recarga aprobada por administración NESO',
+        'date': FieldValue.serverTimestamp(),
+      });
+    }
+
+    final serviceName = (rechargeData['serviceName'] ?? 'servicio').toString();
+    final packageTitle = (rechargeData['packageTitle'] ?? '').toString();
+
+    await _queueUserNotification(
+      userId: resolvedUserId,
+      title: isExternal
+          ? 'Pago Validado · En Proceso'
+          : '¡Recarga Aprobada!',
+      body: isExternal
+          ? 'Tu pago para $serviceName${packageTitle.isNotEmpty ? ' ($packageTitle)' : ''} fue aprobado y está en proceso de entrega.'
+          : 'Se acreditaron \$${amountUSD.toStringAsFixed(2)} USD a tu wallet de NESO.',
+      type: isExternal ? 'game_recharge' : 'wallet_recharge',
+      status: nextStatus,
+      extraData: {
+        'rechargeId': docId,
+        'amountUSD': amountUSD,
+        'serviceName': serviceName,
+        'packageTitle': packageTitle,
+      },
+    );
+  }
+
+  Future<void> finalizeRecharge({
+    required String docId,
+    required Map<String, dynamic> rechargeData,
+  }) async {
+    final rechargeRef = _firestore.collection('wallet_recharges').doc(docId);
+    final userId = (rechargeData['userId'] ?? '').toString();
+    final serviceName =
+        (rechargeData['serviceName'] ?? rechargeData['type'] ?? 'servicio')
+            .toString();
+    final packageName =
+        (rechargeData['packageTitle'] ?? rechargeData['packageName'] ?? '')
+            .toString();
+
+    await rechargeRef.update({
+      'status': 'finalized',
+      'finalizedAt': FieldValue.serverTimestamp(),
     });
 
-    final isGame = rechargeData['serviceName'] != null ||
-        (rechargeData['type']?.toString().toLowerCase().contains('juego') ?? false);
+    final formattedPackage =
+        packageName.trim().isNotEmpty ? packageName.trim() : 'su paquete';
 
     await _queueUserNotification(
       userId: userId,
-      title: isGame ? '¡Recarga de Juego Aprobada!' : '¡Recarga Aprobada!',
-      body: isGame
-          ? 'Tu recarga de ${rechargeData['serviceName'] ?? 'juego'} (${rechargeData['packageTitle'] ?? ''}) fue aprobada.'
-          : 'Se acreditaron \$${amountUSD.toStringAsFixed(2)} USD a tu wallet de NESO.',
-      type: isGame ? 'game_recharge' : 'wallet_recharge',
-      status: 'approved',
-      extraData: {'rechargeId': docId, 'amountUSD': amountUSD},
+      title: '¡Recarga Completada!',
+      body:
+          '¡Su recarga para $serviceName de $formattedPackage ha sido acreditada!',
+      type: 'game_recharge',
+      status: 'finalized',
+      extraData: {
+        'rechargeId': docId,
+        'serviceName': serviceName,
+        'packageTitle': formattedPackage,
+      },
     );
   }
 
@@ -98,18 +173,20 @@ class AdminRechargeService {
     final snap = await rechargeRef.get();
     final data = snap.data() ?? const <String, dynamic>{};
     final userId = (data['userId'] ?? '').toString();
-    final isGame = data['serviceName'] != null ||
-        (data['type']?.toString().toLowerCase().contains('juego') ?? false);
+    final isExternal = _isExternalOrGameRecharge(data);
 
-    await rechargeRef.update({'status': 'rejected'});
+    await rechargeRef.update({
+      'status': 'rejected',
+      'rejectedAt': FieldValue.serverTimestamp(),
+    });
 
     await _queueUserNotification(
       userId: userId,
-      title: isGame ? 'Recarga de Juego Rechazada' : 'Recarga Rechazada',
-      body: isGame
-          ? 'No pudimos validar tu recarga de ${data['serviceName'] ?? 'juego'}. Contacta a soporte.'
+      title: isExternal ? 'Recarga Rechazada' : 'Recarga Rechazada',
+      body: isExternal
+          ? 'No pudimos validar tu recarga de ${data['serviceName'] ?? 'servicio'}. Contacta a soporte.'
           : 'Tu solicitud de recarga no pudo ser aprobada. Contacta a soporte.',
-      type: isGame ? 'game_recharge' : 'wallet_recharge',
+      type: isExternal ? 'game_recharge' : 'wallet_recharge',
       status: 'rejected',
       extraData: {'rechargeId': docId},
     );
