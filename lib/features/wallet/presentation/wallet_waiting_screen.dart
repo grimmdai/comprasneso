@@ -20,21 +20,37 @@ class WalletWaitingScreen extends StatefulWidget {
 class _WalletWaitingScreenState extends State<WalletWaitingScreen> {
   bool _hasNotified = false;
 
-  void _triggerNotification(String status) {
+  void _triggerNotification(String status, Map<String, dynamic> data) {
     if (_hasNotified) return;
     _hasNotified = true;
 
-    if (status == 'approved') {
+    final serviceName =
+        (data['serviceName'] ?? data['type'] ?? 'servicio').toString();
+    final packageName =
+        (data['packageTitle'] ?? data['packageName'] ?? 'su paquete').toString();
+
+    if (status == 'finalized') {
+      LocalNotificationService.showNotification(
+        id: 103,
+        title: '¡Recarga Completada! 🎉',
+        body: '¡Su recarga para $serviceName de $packageName ha sido acreditada!',
+        isApproved: true,
+      );
+    } else if (status == 'approved') {
       LocalNotificationService.showNotification(
         id: 101,
         title: '¡Recarga Aprobada! 🎉',
-        body: 'Se han acreditado \$${widget.amountUSD.toStringAsFixed(2)} USD a tu wallet de NESO.',
+        body:
+            'Se han acreditado \$${widget.amountUSD.toStringAsFixed(2)} USD a tu wallet de NESO.',
+        isApproved: true,
       );
     } else if (status == 'rejected') {
       LocalNotificationService.showNotification(
         id: 102,
         title: 'Recarga Rechazada ❌',
-        body: 'Tu solicitud de recarga no pudo ser procesada. Contacta a soporte.',
+        body:
+            'Tu solicitud de recarga no pudo ser procesada. Contacta a soporte.',
+        isApproved: false,
       );
     }
   }
@@ -81,7 +97,7 @@ class _WalletWaitingScreenState extends State<WalletWaitingScreen> {
             }
 
             final data = snapshot.data!.data() as Map<String, dynamic>;
-            final status = data['status'] ?? 'pending';
+            final status = (data['status'] ?? 'pending').toString();
 
             // --- ESTADO 1: PENDIENTE ---
             if (status == 'pending') {
@@ -105,7 +121,7 @@ class _WalletWaitingScreenState extends State<WalletWaitingScreen> {
                     ),
                     const SizedBox(height: 12),
                     const Text(
-                      'Puedes esperar en esta pantalla o continuar con lo que estabas haciendo. Recibirás una notificación cuando tu pago sea aprobado.',
+                      'Puedes esperar en esta pantalla o continuar con lo que estabas haciendo. Recibirás una notificación cuando tu pago sea procesado.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: NesoColors.textMuted,
@@ -123,12 +139,18 @@ class _WalletWaitingScreenState extends State<WalletWaitingScreen> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.info_outline_rounded, color: NesoColors.primary),
+                          const Icon(
+                            Icons.info_outline_rounded,
+                            color: NesoColors.primary,
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
                               'Recarga solicitada por \$${widget.amountUSD.toStringAsFixed(2)} USD',
-                              style: const TextStyle(color: Colors.white, fontSize: 13),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
                         ],
@@ -139,11 +161,92 @@ class _WalletWaitingScreenState extends State<WalletWaitingScreen> {
               );
             }
 
-            // --- ESTADO 2: APROBADO ---
-            if (status == 'approved') {
+            // --- ESTADO 2: APROBADO / EN ENTREGA ---
+            if (status == 'approved' || status == 'awaiting_finalization') {
               WidgetsBinding.instance.addPostFrameCallback((_) {
-                _triggerNotification('approved');
+                if (status == 'approved') {
+                  _triggerNotification('approved', data);
+                }
               });
+
+              final isAwaiting = status == 'awaiting_finalization';
+
+              return Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      isAwaiting
+                          ? Icons.hourglass_top_rounded
+                          : Icons.check_circle_rounded,
+                      color: isAwaiting ? NesoColors.primary : Colors.green,
+                      size: 80,
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      isAwaiting
+                          ? 'Pago validado · Acreditando servicio'
+                          : '¡Su pago ha sido aprobado!',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: isAwaiting ? NesoColors.primary : Colors.green,
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      isAwaiting
+                          ? 'Estamos completando la entrega de ${data['serviceName'] ?? 'tu recarga'}. Te avisaremos al finalizar.'
+                          : 'Se ha acreditado a su cuenta \$${widget.amountUSD.toStringAsFixed(2)} USD',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 40),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor:
+                              isAwaiting ? NesoColors.primary : Colors.green,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: () {
+                          Navigator.of(context)
+                              .popUntil((route) => route.isFirst);
+                        },
+                        child: Text(
+                          'Ir a la Billetera',
+                          style: TextStyle(
+                            color: isAwaiting ? Colors.black : Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            // --- ESTADO 3: FINALIZADO ---
+            if (status == 'finalized') {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                _triggerNotification('finalized', data);
+              });
+
+              final serviceName =
+                  (data['serviceName'] ?? 'servicio').toString();
+              final packageName =
+                  (data['packageTitle'] ?? 'su paquete').toString();
 
               return Padding(
                 padding: const EdgeInsets.all(24.0),
@@ -151,23 +254,23 @@ class _WalletWaitingScreenState extends State<WalletWaitingScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     const Icon(
-                      Icons.check_circle_rounded,
-                      color: Colors.green,
+                      Icons.verified_rounded,
+                      color: Colors.greenAccent,
                       size: 80,
                     ),
                     const SizedBox(height: 20),
                     const Text(
-                      '¡Su pago ha sido aprobado!',
+                      '¡Recarga Completada!',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: Colors.green,
+                        color: Colors.greenAccent,
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Se ha acreditado a su cuenta \$${widget.amountUSD.toStringAsFixed(2)} USD',
+                      '¡Su recarga para $serviceName de $packageName ha sido acreditada!',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: Colors.white,
@@ -186,7 +289,8 @@ class _WalletWaitingScreenState extends State<WalletWaitingScreen> {
                           ),
                         ),
                         onPressed: () {
-                          Navigator.of(context).popUntil((route) => route.isFirst);
+                          Navigator.of(context)
+                              .popUntil((route) => route.isFirst);
                         },
                         child: const Text(
                           'Ir a la Billetera',
@@ -203,10 +307,10 @@ class _WalletWaitingScreenState extends State<WalletWaitingScreen> {
               );
             }
 
-            // --- ESTADO 3: RECHAZADO ---
+            // --- ESTADO 4: RECHAZADO ---
             if (status == 'rejected') {
               WidgetsBinding.instance.addPostFrameCallback((_) {
-                _triggerNotification('rejected');
+                _triggerNotification('rejected', data);
               });
 
               return Padding(
@@ -251,7 +355,8 @@ class _WalletWaitingScreenState extends State<WalletWaitingScreen> {
                           ),
                         ),
                         onPressed: () {
-                          Navigator.of(context).popUntil((route) => route.isFirst);
+                          Navigator.of(context)
+                              .popUntil((route) => route.isFirst);
                         },
                         child: const Text(
                           'Volver a la Billetera',
