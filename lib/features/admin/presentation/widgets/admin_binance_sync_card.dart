@@ -12,34 +12,48 @@ class AdminBinanceSyncCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF050508),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFF0B90B).withValues(alpha: 0.3), width: 0.8),
+        color: const Color(0xFF151515),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: NesoColors.primary.withValues(alpha: 0.3),
+        ),
       ),
       child: Row(
         children: [
-          const Icon(Icons.shield_outlined, color: Color(0xFFF0B90B), size: 16),
+          const Icon(
+            Icons.shield_outlined,
+            color: NesoColors.primary,
+            size: 20,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Respaldo Binance Card: \$${totalWalletPoolUSD.toStringAsFixed(2)} USDT',
-              style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w500),
+              'Respaldo estimado: \$${totalWalletPoolUSD.toStringAsFixed(2)} USDT',
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
               color: Colors.green.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: Colors.green.withValues(alpha: 0.4), width: 0.5),
+              borderRadius: BorderRadius.circular(8),
             ),
             child: const Text(
-              '1:1 PEG',
-              style: TextStyle(color: Colors.greenAccent, fontSize: 8, fontWeight: FontWeight.bold),
+              '1:1 REF',
+              style: TextStyle(
+                color: Colors.greenAccent,
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ],

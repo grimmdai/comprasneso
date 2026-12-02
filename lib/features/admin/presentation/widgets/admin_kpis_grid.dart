@@ -18,9 +18,9 @@ class AdminKpisGrid extends StatelessWidget {
         Expanded(
           flex: 4,
           child: _buildCell(
-            title: 'USUARIOS',
+            title: 'Usuarios',
             value: '$totalUsers',
-            subtitle: 'Activos',
+            subtitle: 'Registrados',
             icon: Icons.people_outline_rounded,
             accentColor: Colors.cyanAccent,
           ),
@@ -29,9 +29,9 @@ class AdminKpisGrid extends StatelessWidget {
         Expanded(
           flex: 6,
           child: _buildCell(
-            title: 'WALLET POOL',
+            title: 'Wallet Pool',
             value: '\$${totalWalletPoolUSD.toStringAsFixed(2)}',
-            subtitle: 'Liquidez Total (USDT)',
+            subtitle: 'Saldo total en sistema',
             icon: Icons.account_balance_wallet_outlined,
             accentColor: NesoColors.primary,
           ),
@@ -50,9 +50,9 @@ class AdminKpisGrid extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF050508), // Negro OLED puro, cero opacidades grises feas
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: accentColor.withValues(alpha: 0.25), width: 0.8),
+        color: const Color(0xFF151515),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFF2A2A2A)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -62,20 +62,31 @@ class AdminKpisGrid extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(color: NesoColors.textMuted, fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 1.0),
+                style: const TextStyle(
+                  color: NesoColors.textMuted,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-              Icon(icon, color: accentColor, size: 14),
+              Icon(icon, color: accentColor, size: 18),
             ],
           ),
           const SizedBox(height: 10),
           Text(
             value,
-            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: -0.5),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           const SizedBox(height: 2),
           Text(
             subtitle,
-            style: const TextStyle(color: NesoColors.textMuted, fontSize: 8),
+            style: const TextStyle(
+              color: NesoColors.textMuted,
+              fontSize: 10.5,
+            ),
           ),
         ],
       ),

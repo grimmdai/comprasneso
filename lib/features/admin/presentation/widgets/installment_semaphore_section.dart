@@ -81,12 +81,11 @@ class _InstallmentSemaphoreSectionState
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'SEMÁFORO DE CUOTAS DE CLIENTES',
+          'Semáforo de cuotas',
           style: TextStyle(
             color: NesoColors.primary,
-            fontSize: 10,
+            fontSize: 14,
             fontWeight: FontWeight.bold,
-            letterSpacing: 1.2,
           ),
         ),
         const SizedBox(height: 10),
@@ -100,7 +99,7 @@ class _InstallmentSemaphoreSectionState
                 child: Center(
                   child: CircularProgressIndicator(
                     color: NesoColors.primary,
-                    strokeWidth: 2,
+                    strokeWidth: 2.2,
                   ),
                 ),
               );
@@ -108,18 +107,17 @@ class _InstallmentSemaphoreSectionState
 
             if (snapshot.hasError) {
               return Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF050508),
-                  borderRadius: BorderRadius.circular(10),
+                  color: NesoColors.surface,
+                  borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: Colors.redAccent.withValues(alpha: 0.35),
-                    width: 0.8,
+                    color: Colors.redAccent.withValues(alpha: 0.4),
                   ),
                 ),
                 child: Text(
-                  'No se pudo cargar el semáforo de cuotas: ${snapshot.error}',
-                  style: const TextStyle(color: Colors.redAccent, fontSize: 11),
+                  'No se pudo cargar el semáforo: ${snapshot.error}',
+                  style: const TextStyle(color: Colors.redAccent, fontSize: 12),
                 ),
               );
             }
@@ -175,14 +173,6 @@ class _InstallmentSemaphoreSectionState
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
                       onPressed: () {
                         setState(() => _selectedFilter = _SemaphoreFilter.all);
                       },
@@ -190,7 +180,7 @@ class _InstallmentSemaphoreSectionState
                         'Mostrar todos',
                         style: TextStyle(
                           color: NesoColors.primary,
-                          fontSize: 10,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -201,13 +191,18 @@ class _InstallmentSemaphoreSectionState
                 if (filtered.isEmpty)
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 22),
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    decoration: BoxDecoration(
+                      color: NesoColors.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFF2A2A2A)),
+                    ),
                     alignment: Alignment.center,
                     child: const Text(
-                      'No hay clientes en este estado de cuotas',
+                      'No hay clientes en este estado',
                       style: TextStyle(
                         color: NesoColors.textMuted,
-                        fontSize: 11,
+                        fontSize: 12.5,
                       ),
                     ),
                   )
@@ -236,53 +231,60 @@ class _InstallmentSemaphoreSectionState
   }) {
     final isSelected = _selectedFilter == filter;
     return InkWell(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(12),
       onTap: () {
         setState(() {
           _selectedFilter = isSelected ? _SemaphoreFilter.all : filter;
         });
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         decoration: BoxDecoration(
           color: isSelected
               ? color.withValues(alpha: 0.14)
-              : const Color(0xFF050508),
-          borderRadius: BorderRadius.circular(8),
+              : NesoColors.surface,
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? color : color.withValues(alpha: 0.25),
-            width: isSelected ? 1.2 : 0.8,
+            color: isSelected ? color : const Color(0xFF2A2A2A),
+            width: isSelected ? 1.3 : 1.0,
           ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
+            Flexible(
+              child: Row(
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
+            const SizedBox(width: 4),
             Text(
               '$count',
               style: TextStyle(
                 color: color,
-                fontSize: 12,
+                fontSize: 13,
                 fontWeight: FontWeight.w900,
               ),
             ),
@@ -297,15 +299,12 @@ class _InstallmentSemaphoreSectionState
     final label = _statusLabel(item.status);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF050508),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: color.withValues(alpha: 0.35),
-          width: 0.8,
-        ),
+        color: NesoColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFF2A2A2A), width: 1.1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -327,28 +326,23 @@ class _InstallmentSemaphoreSectionState
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
-                    fontSize: 12.5,
+                    fontSize: 13.5,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(
-                    color: color.withValues(alpha: 0.5),
-                    width: 0.6,
-                  ),
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   label,
                   style: TextStyle(
                     color: color,
-                    fontSize: 8.5,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.6,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
@@ -363,12 +357,12 @@ class _InstallmentSemaphoreSectionState
               ].join(' · '),
               style: const TextStyle(
                 color: NesoColors.textMuted,
-                fontSize: 9.5,
+                fontSize: 11,
               ),
               overflow: TextOverflow.ellipsis,
             ),
           ],
-          const Divider(color: Color(0xFF1A1D26), height: 14),
+          const Divider(color: Color(0xFF2C2C2C), height: 16),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -376,7 +370,7 @@ class _InstallmentSemaphoreSectionState
                 'Próxima: ${_formatDate(item.nextDueDate)}',
                 style: const TextStyle(
                   color: Colors.white70,
-                  fontSize: 10,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -384,7 +378,7 @@ class _InstallmentSemaphoreSectionState
                 'Pendiente: \$${item.pendingAmountUSD.toStringAsFixed(2)}',
                 style: TextStyle(
                   color: color,
-                  fontSize: 11,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -399,7 +393,7 @@ class _InstallmentSemaphoreSectionState
                   item.nextInstallmentTitle,
                   style: const TextStyle(
                     color: NesoColors.textMuted,
-                    fontSize: 9.5,
+                    fontSize: 11,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -411,7 +405,7 @@ class _InstallmentSemaphoreSectionState
                     : '${item.pendingCount} cuota(s) activa(s)',
                 style: const TextStyle(
                   color: NesoColors.textMuted,
-                  fontSize: 9.5,
+                  fontSize: 11,
                 ),
               ),
             ],

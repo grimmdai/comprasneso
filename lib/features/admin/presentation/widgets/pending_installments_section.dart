@@ -18,12 +18,11 @@ class PendingInstallmentsSection extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const Text(
-              'PAGOS DE CUOTAS PENDIENTES',
+              'Pagos de cuotas pendientes',
               style: TextStyle(
                 color: NesoColors.primary,
-                fontSize: 10,
+                fontSize: 14,
                 fontWeight: FontWeight.bold,
-                letterSpacing: 1.2,
               ),
             ),
             StreamBuilder<QuerySnapshot>(
@@ -43,8 +42,11 @@ class PendingInstallmentsSection extends StatelessWidget {
               return const Padding(
                 padding: EdgeInsets.symmetric(vertical: 28),
                 child: Center(
-                    child: CircularProgressIndicator(
-                        color: NesoColors.primary, strokeWidth: 2)),
+                  child: CircularProgressIndicator(
+                    color: NesoColors.primary,
+                    strokeWidth: 2.2,
+                  ),
+                ),
               );
             }
 
@@ -85,8 +87,7 @@ class PendingInstallmentsSection extends StatelessWidget {
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content:
-                                Text('¡Pago de cuota aprobado y acreditado!'),
+                            content: Text('¡Pago de cuota aprobado y acreditado!'),
                             backgroundColor: Colors.green,
                           ),
                         );
@@ -108,16 +109,18 @@ class PendingInstallmentsSection extends StatelessWidget {
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                              content: Text('Pago de cuota rechazado'),
-                              backgroundColor: Colors.orange),
+                            content: Text('Pago de cuota rechazado'),
+                            backgroundColor: Colors.orange,
+                          ),
                         );
                       }
                     } catch (e) {
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                              content: Text('Error al rechazar cuota: $e'),
-                              backgroundColor: Colors.redAccent),
+                            content: Text('Error al rechazar cuota: $e'),
+                            backgroundColor: Colors.redAccent,
+                          ),
                         );
                       }
                     }
@@ -133,34 +136,44 @@ class PendingInstallmentsSection extends StatelessWidget {
 
   Widget _buildCountBadge(int count) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: NesoColors.primary.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(4),
+        color: NesoColors.primary.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(
-            color: NesoColors.primary.withValues(alpha: 0.3), width: 0.5),
+          color: NesoColors.primary.withValues(alpha: 0.35),
+        ),
       ),
       child: Text(
-        '$count PENDIENTES',
+        '$count pendientes',
         style: const TextStyle(
-            color: NesoColors.primary,
-            fontSize: 8,
-            fontWeight: FontWeight.bold),
+          color: NesoColors.primary,
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
+        ),
       ),
     );
   }
 
   Widget _buildEmptyState({required IconData icon, required String message}) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 24),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
+      decoration: BoxDecoration(
+        color: NesoColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFF2A2A2A)),
+      ),
       alignment: Alignment.center,
       child: Column(
         children: [
           Icon(icon, color: NesoColors.textMuted, size: 36),
           const SizedBox(height: 8),
-          Text(message,
-              style:
-                  const TextStyle(color: NesoColors.textMuted, fontSize: 11)),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: NesoColors.textMuted, fontSize: 12.5),
+          ),
         ],
       ),
     );

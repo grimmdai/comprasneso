@@ -9,6 +9,19 @@ class PendingContractsSection extends StatelessWidget {
 
   const PendingContractsSection({super.key, required this.adminService});
 
+  double _toDouble(dynamic value) {
+    if (value == null) return 0.0;
+    if (value is num) return value.toDouble();
+    return double.tryParse(value.toString().replaceAll(',', '.')) ?? 0.0;
+  }
+
+  int _toInt(dynamic value) {
+    if (value == null) return 0;
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value.toString()) ?? 0;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -18,12 +31,11 @@ class PendingContractsSection extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const Text(
-              'CONTRATOS PENDIENTES POR VALIDAR',
+              'Contratos pendientes',
               style: TextStyle(
                 color: NesoColors.primary,
-                fontSize: 10,
+                fontSize: 14,
                 fontWeight: FontWeight.bold,
-                letterSpacing: 1.2,
               ),
             ),
             StreamBuilder<QuerySnapshot>(
@@ -43,8 +55,11 @@ class PendingContractsSection extends StatelessWidget {
               return const Padding(
                 padding: EdgeInsets.symmetric(vertical: 28),
                 child: Center(
-                    child: CircularProgressIndicator(
-                        color: NesoColors.primary, strokeWidth: 2)),
+                  child: CircularProgressIndicator(
+                    color: NesoColors.primary,
+                    strokeWidth: 2.2,
+                  ),
+                ),
               );
             }
 
@@ -65,18 +80,20 @@ class PendingContractsSection extends StatelessWidget {
                 final doc = docs[index];
                 final data = doc.data() as Map<String, dynamic>;
                 final docId = doc.id;
-                final userId = data['userId'] ?? '';
-                final productName = data['productName'] ?? 'Equipo NESO';
-                final variantLabel = data['variantLabel'] ?? 'Estándar';
-                final installments = (data['installments'] ?? 0) as int;
+                final userId = (data['userId'] ?? '').toString();
+                final productName =
+                    (data['productName'] ?? 'Equipo NESO').toString();
+                final variantLabel =
+                    (data['variantLabel'] ?? 'Estándar').toString();
+                final installments = _toInt(data['installments']);
                 final installmentAmountUSD =
-                    (data['installmentAmountUSD'] ?? 0.0).toDouble();
+                    _toDouble(data['installmentAmountUSD']);
                 final paymentFrequency =
-                    data['paymentFrequency'] ?? 'Quincenal';
-                final amountUSD = (data['amountUSD'] ?? 0.0).toDouble();
-                final amountVES = (data['amountVES'] ?? 0.0).toDouble();
-                final paymentMethod = data['paymentMethod'] ?? '';
-                final reference = data['reference'] ?? '';
+                    (data['paymentFrequency'] ?? 'Quincenal').toString();
+                final amountUSD = _toDouble(data['amountUSD']);
+                final amountVES = _toDouble(data['amountVES']);
+                final paymentMethod = (data['paymentMethod'] ?? '').toString();
+                final reference = (data['reference'] ?? '').toString();
 
                 final planText = installments <= 0
                     ? '$productName ($variantLabel) · Contado'
@@ -128,16 +145,18 @@ class PendingContractsSection extends StatelessWidget {
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                              content: Text('Contrato rechazado'),
-                              backgroundColor: Colors.orange),
+                            content: Text('Contrato rechazado'),
+                            backgroundColor: Colors.orange,
+                          ),
                         );
                       }
                     } catch (e) {
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                              content: Text('Error al rechazar contrato: $e'),
-                              backgroundColor: Colors.redAccent),
+                            content: Text('Error al rechazar contrato: $e'),
+                            backgroundColor: Colors.redAccent,
+                          ),
                         );
                       }
                     }
@@ -153,34 +172,44 @@ class PendingContractsSection extends StatelessWidget {
 
   Widget _buildCountBadge(int count) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: NesoColors.primary.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(4),
+        color: NesoColors.primary.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(
-            color: NesoColors.primary.withValues(alpha: 0.3), width: 0.5),
+          color: NesoColors.primary.withValues(alpha: 0.35),
+        ),
       ),
       child: Text(
-        '$count PENDIENTES',
+        '$count pendientes',
         style: const TextStyle(
-            color: NesoColors.primary,
-            fontSize: 8,
-            fontWeight: FontWeight.bold),
+          color: NesoColors.primary,
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
+        ),
       ),
     );
   }
 
   Widget _buildEmptyState({required IconData icon, required String message}) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 24),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
+      decoration: BoxDecoration(
+        color: NesoColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFF2A2A2A)),
+      ),
       alignment: Alignment.center,
       child: Column(
         children: [
           Icon(icon, color: NesoColors.textMuted, size: 36),
           const SizedBox(height: 8),
-          Text(message,
-              style:
-                  const TextStyle(color: NesoColors.textMuted, fontSize: 11)),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: NesoColors.textMuted, fontSize: 12.5),
+          ),
         ],
       ),
     );

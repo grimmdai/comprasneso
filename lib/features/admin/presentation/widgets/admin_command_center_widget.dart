@@ -16,6 +16,12 @@ class AdminCommandCenterWidget extends StatelessWidget {
     required this.adminService,
   });
 
+  double _toDouble(dynamic value) {
+    if (value == null) return 0.0;
+    if (value is num) return value.toDouble();
+    return double.tryParse(value.toString().replaceAll(',', '.')) ?? 0.0;
+  }
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot>(
@@ -28,28 +34,36 @@ class AdminCommandCenterWidget extends StatelessWidget {
           totalUsers = snapshot.data!.docs.length;
           for (var doc in snapshot.data!.docs) {
             final data = doc.data() as Map<String, dynamic>;
-            final balance = (data['balance'] ?? data['walletBalance'] ?? 0.0).toDouble();
+            final balance = _toDouble(data['balance'] ?? data['walletBalance']);
             totalWalletPoolUSD += balance;
           }
         }
 
         return Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF000000), // Fondo OLED puro
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: NesoColors.primary.withValues(alpha: 0.2), width: 0.8),
+            color: NesoColors.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFF2A2A2A), width: 1.1),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const AdminHeaderWidget(),
               const SizedBox(height: 14),
-              AdminKpisGrid(totalUsers: totalUsers, totalWalletPoolUSD: totalWalletPoolUSD),
+              AdminKpisGrid(
+                totalUsers: totalUsers,
+                totalWalletPoolUSD: totalWalletPoolUSD,
+              ),
               const SizedBox(height: 10),
               AdminBinanceSyncCard(totalWalletPoolUSD: totalWalletPoolUSD),
               const SizedBox(height: 14),
-              AdminTelemetryCard(onTap: () => _showAdvancedAnalyticsModal(context, totalWalletPoolUSD)),
+              AdminTelemetryCard(
+                onTap: () => _showAdvancedAnalyticsModal(
+                  context,
+                  totalWalletPoolUSD,
+                ),
+              ),
             ],
           ),
         );
@@ -57,20 +71,19 @@ class AdminCommandCenterWidget extends StatelessWidget {
     );
   }
 
-  // --- MODAL DE ANALÍTICAS AMPLIADAS ---
   void _showAdvancedAnalyticsModal(BuildContext context, double currentPool) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF050508),
+      backgroundColor: NesoColors.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (context) {
         return DraggableScrollableSheet(
-          initialChildSize: 0.85,
+          initialChildSize: 0.82,
           minChildSize: 0.5,
-          maxChildSize: 0.95,
+          maxChildSize: 0.92,
           expand: false,
           builder: (context, scrollController) {
             return SingleChildScrollView(
@@ -81,9 +94,12 @@ class AdminCommandCenterWidget extends StatelessWidget {
                 children: [
                   Center(
                     child: Container(
-                      width: 36,
-                      height: 3,
-                      decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)),
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.white24,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -91,77 +107,159 @@ class AdminCommandCenterWidget extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
-                        'NESO // TERMINAL DE ANALÍTICAS',
-                        style: TextStyle(color: NesoColors.primary, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.2),
+                        'Analíticas financieras',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close, color: Colors.white54, size: 18),
+                        icon: const Icon(Icons.close, color: Colors.white70),
                         onPressed: () => Navigator.pop(context),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  const Text('Crecimiento Histórico Extendido (USD)', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Crecimiento histórico (USD)',
+                    style: TextStyle(
+                      color: NesoColors.primary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   SizedBox(
-                    height: 200,
+                    height: 190,
                     child: LineChart(
                       LineChartData(
                         gridData: FlGridData(
                           show: true,
                           drawVerticalLine: false,
-                          getDrawingHorizontalLine: (value) => FlLine(color: Colors.white.withValues(alpha: 0.05), strokeWidth: 1),
+                          getDrawingHorizontalLine: (value) => FlLine(
+                            color: Colors.white.withValues(alpha: 0.08),
+                            strokeWidth: 1,
+                          ),
                         ),
                         titlesData: const FlTitlesData(show: false),
                         borderData: FlBorderData(show: false),
                         lineBarsData: [
                           LineChartBarData(
-                            spots: const [FlSpot(0, 150), FlSpot(1, 320), FlSpot(2, 280), FlSpot(3, 540), FlSpot(4, 750), FlSpot(5, 1200)],
+                            spots: const [
+                              FlSpot(0, 150),
+                              FlSpot(1, 320),
+                              FlSpot(2, 280),
+                              FlSpot(3, 540),
+                              FlSpot(4, 750),
+                              FlSpot(5, 1200),
+                            ],
                             isCurved: true,
                             color: Colors.cyanAccent,
                             barWidth: 2.5,
                             dotData: const FlDotData(show: true),
-                            belowBarData: BarAreaData(show: true, color: Colors.cyanAccent.withValues(alpha: 0.1)),
+                            belowBarData: BarAreaData(
+                              show: true,
+                              color: Colors.cyanAccent.withValues(alpha: 0.12),
+                            ),
                           ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  const Text('Volumen Operativo por Semana', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 22),
+                  const Text(
+                    'Volumen operativo por semana',
+                    style: TextStyle(
+                      color: NesoColors.primary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   SizedBox(
-                    height: 180,
+                    height: 170,
                     child: BarChart(
                       BarChartData(
                         gridData: const FlGridData(show: false),
                         titlesData: const FlTitlesData(show: false),
                         borderData: FlBorderData(show: false),
                         barGroups: [
-                          BarChartGroupData(x: 0, barRods: [BarChartRodData(toY: 400, color: NesoColors.primary, width: 14, borderRadius: BorderRadius.circular(3))]),
-                          BarChartGroupData(x: 1, barRods: [BarChartRodData(toY: 650, color: Colors.greenAccent, width: 14, borderRadius: BorderRadius.circular(3))]),
-                          BarChartGroupData(x: 2, barRods: [BarChartRodData(toY: 500, color: NesoColors.primary, width: 14, borderRadius: BorderRadius.circular(3))]),
-                          BarChartGroupData(x: 3, barRods: [BarChartRodData(toY: 950, color: Colors.greenAccent, width: 14, borderRadius: BorderRadius.circular(3))]),
+                          BarChartGroupData(
+                            x: 0,
+                            barRods: [
+                              BarChartRodData(
+                                toY: 400,
+                                color: NesoColors.primary,
+                                width: 14,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ],
+                          ),
+                          BarChartGroupData(
+                            x: 1,
+                            barRods: [
+                              BarChartRodData(
+                                toY: 650,
+                                color: Colors.greenAccent,
+                                width: 14,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ],
+                          ),
+                          BarChartGroupData(
+                            x: 2,
+                            barRods: [
+                              BarChartRodData(
+                                toY: 500,
+                                color: NesoColors.primary,
+                                width: 14,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ],
+                          ),
+                          BarChartGroupData(
+                            x: 3,
+                            barRods: [
+                              BarChartRodData(
+                                toY: 950,
+                                color: Colors.greenAccent,
+                                width: 14,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF000000),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: NesoColors.primary.withValues(alpha: 0.2)),
+                      color: const Color(0xFF151515),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFF2A2A2A)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Resumen Financiero Ejecutivo', style: TextStyle(color: NesoColors.primary, fontWeight: FontWeight.bold, fontSize: 11)),
+                        const Text(
+                          'Resumen ejecutivo',
+                          style: TextStyle(
+                            color: NesoColors.primary,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
                         const SizedBox(height: 8),
-                        _buildRowDetail('Pool de Liquidez Actual:', '\$${currentPool.toStringAsFixed(2)} USDT'),
-                        _buildRowDetail('Tasa Conversión:', 'Tasa Oficial BCV'),
-                        _buildRowDetail('Estado Firestore:', 'Sincronizado'),
+                        _buildRowDetail(
+                          'Pool actual:',
+                          '\$${currentPool.toStringAsFixed(2)} USDT',
+                        ),
+                        _buildRowDetail('Tasa base:', 'Oficial BCV'),
+                        _buildRowDetail(
+                            'Base de datos:', 'Firestore sincronizado'),
                       ],
                     ),
                   ),
@@ -176,12 +274,22 @@ class AdminCommandCenterWidget extends StatelessWidget {
 
   Widget _buildRowDetail(String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(color: Colors.white60, fontSize: 10)),
-          Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 10)),
+          Text(
+            label,
+            style: const TextStyle(color: NesoColors.textMuted, fontSize: 12),
+          ),
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 12,
+            ),
+          ),
         ],
       ),
     );
