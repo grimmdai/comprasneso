@@ -1,3 +1,4 @@
+// lib/features/wallet/presentation/wallet_screen.dart
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -10,6 +11,7 @@ import 'widgets/balance_card_widget.dart';
 import 'widgets/payment_dates_slider_widget.dart';
 import 'widgets/wallet_sections_row_widget.dart';
 import 'widgets/wallet_management_actions_widget.dart';
+import 'client_support_chat_screen.dart';
 import 'gaming_accounts_screen.dart';
 import 'payment_methods_screen.dart';
 import 'shipping_addresses_screen.dart';
@@ -59,7 +61,7 @@ class _WalletScreenState extends State<WalletScreen> {
           final data = doc.data();
           final firstName = (data?['firstName'] ?? '').toString().trim();
           final firstLastName = (data?['firstLastName'] ?? '').toString().trim();
-          
+
           if (firstName.isNotEmpty) {
             rawName = firstLastName.isNotEmpty ? '$firstName $firstLastName' : firstName;
           } else {
@@ -112,15 +114,13 @@ class _WalletScreenState extends State<WalletScreen> {
           return SafeArea(
             bottom: false,
             child: Padding(
-              // Padding superior en 0.0 limpio para que no haya espacios forzados raros
               padding: const EdgeInsets.fromLTRB(20.0, 0.0, 20.0, 0.0),
               child: SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 12),
-                    
-                    // HEADER DE PERFIL INTEGRADO AL FLUJO DEL SCROLL
+
                     InkWell(
                       onTap: () async {
                         await Navigator.push(
@@ -157,10 +157,9 @@ class _WalletScreenState extends State<WalletScreen> {
                         ),
                       ),
                     ),
-                    
+
                     const SizedBox(height: 16),
 
-                    // RESTO DE LOS WIDGETS DE LA WALLET
                     BalanceCardWidget(
                       balance: balance,
                       onTopUpTap: _navigateToRecharge,
@@ -189,8 +188,14 @@ class _WalletScreenState extends State<WalletScreen> {
                           MaterialPageRoute(builder: (context) => const ShippingAddressesScreen()),
                         );
                       },
+                      onSupportTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (context) => const ClientSupportChatScreen()),
+                        );
+                      },
                     ),
-                    const SizedBox(height: 90), // Respiro final para la barra inferior flotante
+                    const SizedBox(height: 90),
                   ],
                 ),
               ),
