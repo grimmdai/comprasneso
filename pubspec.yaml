@@ -59,6 +59,8 @@ flutter:
     - assets/images/bbva.png
     - assets/images/bancamiga.png
     - assets/images/splash_screen_logo.png
+    - assets/images/chat_bg_dots.jpg
+    - assets/images/chat_bg_curves.jpg
     - assets/devices/
   #  - images/a_dot_burr.jpeg
   #  - images/a_dot_ham.jpeg
