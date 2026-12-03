@@ -99,12 +99,9 @@ class ChatAttachmentService {
         );
       }
 
-      final List<PlatformFile> files = await FilePicker.pickFiles(
-        allowMultiple: false,
-      );
-      if (files.isEmpty) return null;
+      final PlatformFile? file = await FilePicker.pickFile();
+      if (file == null) return null;
 
-      final PlatformFile file = files.first;
       final Uint8List bytes = await file.readAsBytes();
       if (bytes.isEmpty) return null;
 
