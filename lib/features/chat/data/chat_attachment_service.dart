@@ -99,15 +99,14 @@ class ChatAttachmentService {
         );
       }
 
-      final FilePickerResult? result = await FilePicker.platform.pickFiles(
-        withData: true,
+      final List<PlatformFile> files = await FilePicker.platform.pickFiles(
         allowMultiple: false,
       );
-      if (result == null || result.files.isEmpty) return null;
+      if (files.isEmpty) return null;
 
-      final PlatformFile file = result.files.first;
-      final Uint8List? bytes = file.bytes;
-      if (bytes == null || bytes.isEmpty) return null;
+      final PlatformFile file = files.first;
+      final Uint8List bytes = await file.readAsBytes();
+      if (bytes.isEmpty) return null;
 
       final String name =
           file.name.trim().isNotEmpty ? file.name.trim() : 'documento_neso';
