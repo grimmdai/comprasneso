@@ -99,7 +99,7 @@ class ChatAttachmentService {
         );
       }
 
-      final FilePickerResult? result = await FilePicker.pickFiles(
+      final FilePickerResult? result = await FilePicker.platform.pickFiles(
         withData: true,
         allowMultiple: false,
       );
