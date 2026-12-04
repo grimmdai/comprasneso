@@ -30,7 +30,7 @@ android {
         minSdk = 23 // Requisito de Firebase Auth
         targetSdk = 35
         versionCode = 1
-        versionName = "1.1.0"
+        versionName = "1.1.1"
     }
 
     signingConfigs {
