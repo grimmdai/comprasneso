@@ -11,7 +11,7 @@ import 'widgets/balance_card_widget.dart';
 import 'widgets/payment_dates_slider_widget.dart';
 import 'widgets/wallet_sections_row_widget.dart';
 import 'widgets/wallet_management_actions_widget.dart';
-import 'client_support_chat_screen.dart';
+import 'client_support_tickets_screen.dart';
 import 'gaming_accounts_screen.dart';
 import 'payment_methods_screen.dart';
 import 'shipping_addresses_screen.dart';
@@ -234,7 +234,7 @@ class _WalletScreenState extends State<WalletScreen> {
                           context,
                           MaterialPageRoute(
                               builder: (context) =>
-                                  const ClientSupportChatScreen()),
+                                  const ClientSupportTicketsScreen()),
                         );
                       },
                     ),
