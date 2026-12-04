@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
+import 'package:comprasneso/core/tour/neso_guided_tour.dart';
+import 'package:comprasneso/core/tour/neso_tour_keys.dart';
+import 'package:comprasneso/core/tour/neso_tour_storage.dart';
 import 'package:comprasneso/features/auth/data/session_service.dart';
 import 'package:comprasneso/features/wallet/data/installment_lifecycle_service.dart';
 import 'package:comprasneso/features/wallet/presentation/wallet_screen.dart';
@@ -20,6 +23,8 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
   final PageController _pageController = PageController();
+  final NesoTourKeys _tourKeys = NesoTourKeys();
+  late final NesoGuidedTourController _tourController;
 
   String _userName = 'Usuario';
   String? _photoUrl;
@@ -27,13 +32,94 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void initState() {
     super.initState();
-    _loadHeaderUserData();
-    _checkInstallmentsAndRescission();
+
+    _tourController = NesoGuidedTourController(
+      steps: NesoTourStepsFactory.buildDefaultSteps(_tourKeys),
+      onSwitchTab: (index) async {
+        if (!mounted) return;
+        setState(() => _currentIndex = index);
+        if (_pageController.hasClients) {
+          await _pageController.animateToPage(
+            index,
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutCubic,
+          );
+        }
+      },
+      onFinished: () async {
+        final uid = FirebaseAuth.instance.currentUser?.uid;
+        if (uid != null) {
+          await NesoTourStorage.markTourCompleted(uid);
+        }
+        if (mounted && _currentIndex != 0) {
+          setState(() => _currentIndex = 0);
+          if (_pageController.hasClients) {
+            await _pageController.animateToPage(
+              0,
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+            );
+          }
+        }
+      },
+    );
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _initializeStartupFlow();
+    });
+  }
+
+  Future<void> _initializeStartupFlow() async {
+    await _loadHeaderUserData();
+    await _checkInstallmentsAndRescission();
+    await _maybeStartGuidedTour();
+  }
+
+  Future<void> _maybeStartGuidedTour() async {
+    if (!mounted) return;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    bool isRegistrationCompleted = true;
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
+      if (doc.exists) {
+        final data = doc.data();
+        final flagComplete = data?['isProfileComplete'] == true;
+        final firstName = (data?['firstName'] ?? '').toString().trim();
+        final docNumber = (data?['docNumber'] ?? '').toString().trim();
+        isRegistrationCompleted =
+            flagComplete || firstName.isNotEmpty || docNumber.isNotEmpty;
+      }
+    } catch (_) {
+      isRegistrationCompleted = true;
+    }
+
+    final shouldShow = await NesoTourStorage.shouldShowTour(
+      uid: user.uid,
+      isAuthenticated: true,
+      isRegistrationCompleted: isRegistrationCompleted,
+    );
+
+    if (!shouldShow || !mounted) return;
+
+    for (int i = 0; i < 8; i++) {
+      if (!mounted) return;
+      if (_tourKeys.profileHeader.currentContext != null) break;
+      await Future<void>.delayed(const Duration(milliseconds: 160));
+    }
+
+    if (mounted) {
+      await _tourController.start();
+    }
   }
 
   Future<void> _checkInstallmentsAndRescission() async {
-    final rescindedList =
-        await InstallmentLifecycleService.evaluateUserInstallmentsAndRescission();
+    final rescindedList = await InstallmentLifecycleService
+        .evaluateUserInstallmentsAndRescission();
     if (!mounted || rescindedList.isEmpty) return;
 
     for (final item in rescindedList) {
@@ -53,7 +139,10 @@ class _MainScreenState extends State<MainScreen> {
               Expanded(
                 child: Text(
                   'Contrato Rescindido',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16),
                 ),
               ),
             ],
@@ -70,10 +159,12 @@ class _MainScreenState extends State<MainScreen> {
                 foregroundColor: Colors.black,
               ),
               onPressed: () async {
-                await InstallmentLifecycleService.markRescissionAlertShown(contractId);
+                await InstallmentLifecycleService.markRescissionAlertShown(
+                    contractId);
                 if (dialogContext.mounted) Navigator.pop(dialogContext);
               },
-              child: const Text('Entendido', style: TextStyle(fontWeight: FontWeight.bold)),
+              child: const Text('Entendido',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
             ),
           ],
         ),
@@ -83,6 +174,7 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   void dispose() {
+    _tourController.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -107,16 +199,24 @@ class _MainScreenState extends State<MainScreen> {
 
     if (user != null) {
       try {
-        final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+        final doc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .get();
         if (doc.exists) {
           final data = doc.data();
           final firstName = (data?['firstName'] ?? '').toString().trim();
           final firstLastName = (data?['firstLastName'] ?? '').toString().trim();
 
           if (firstName.isNotEmpty) {
-            rawName = firstLastName.isNotEmpty ? '$firstName $firstLastName' : firstName;
+            rawName = firstLastName.isNotEmpty
+                ? '$firstName $firstLastName'
+                : firstName;
           } else {
-            rawName = data?['name']?.toString() ?? data?['fullName']?.toString() ?? user.displayName ?? '';
+            rawName = data?['name']?.toString() ??
+                data?['fullName']?.toString() ??
+                user.displayName ??
+                '';
           }
           photo = data?['photoUrl']?.toString() ?? user.photoURL;
         }
@@ -131,46 +231,57 @@ class _MainScreenState extends State<MainScreen> {
       }
     }
 
-    setState(() {
-      _userName = rawName.isNotEmpty ? rawName : 'Usuario';
-      if (photo != null) _photoUrl = photo;
-    });
+    if (mounted) {
+      setState(() {
+        _userName = rawName.isNotEmpty ? rawName : 'Usuario';
+        if (photo != null) _photoUrl = photo;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: NesoColors.background,
-      body: Stack(
-        children: [
-          PageView(
-            controller: _pageController,
-            onPageChanged: (index) {
-              setState(() => _currentIndex = index);
-            },
-            children: const [
-              WalletScreen(),
-              RechargesScreen(),
-              CatalogScreen(),
-            ],
-          ),
-          Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
-            child: MainBottomNavWidget(
-              currentIndex: _currentIndex,
-              onTap: (index) {
+    return NesoGuidedTourOverlay(
+      controller: _tourController,
+      child: Scaffold(
+        backgroundColor: NesoColors.background,
+        body: Stack(
+          children: [
+            PageView(
+              controller: _pageController,
+              physics: _tourController.isVisible
+                  ? const NeverScrollableScrollPhysics()
+                  : null,
+              onPageChanged: (index) {
                 setState(() => _currentIndex = index);
-                _pageController.animateToPage(
-                  index,
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeInOut,
-                );
               },
+              children: [
+                WalletScreen(tourKeys: _tourKeys),
+                RechargesScreen(tourKeys: _tourKeys),
+                CatalogScreen(tourKeys: _tourKeys),
+              ],
             ),
-          ),
-        ],
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: IgnorePointer(
+                ignoring: _tourController.isVisible,
+                child: MainBottomNavWidget(
+                  currentIndex: _currentIndex,
+                  onTap: (index) {
+                    setState(() => _currentIndex = index);
+                    _pageController.animateToPage(
+                      index,
+                      duration: const Duration(milliseconds: 280),
+                      curve: Curves.easeInOut,
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -8,12 +8,21 @@ class WalletManagementActionsWidget extends StatelessWidget {
   final VoidCallback onShippingAddressesTap;
   final VoidCallback? onSupportTap;
 
+  final GlobalKey? gamingAccountsKey;
+  final GlobalKey? paymentMethodsKey;
+  final GlobalKey? shippingAddressesKey;
+  final GlobalKey? supportKey;
+
   const WalletManagementActionsWidget({
     super.key,
     required this.onGamingAccountsTap,
     required this.onPaymentMethodsTap,
     required this.onShippingAddressesTap,
     this.onSupportTap,
+    this.gamingAccountsKey,
+    this.paymentMethodsKey,
+    this.shippingAddressesKey,
+    this.supportKey,
   });
 
   void _openSupportTickets(BuildContext context) {
@@ -41,6 +50,7 @@ class WalletManagementActionsWidget extends StatelessWidget {
         const SizedBox(height: 10),
 
         _buildActionTile(
+          tileKey: gamingAccountsKey,
           icon: Icons.sports_esports_rounded,
           title: 'Cuentas de Videojuegos',
           subtitle: 'IDs de FF, COD, Roblox, Steam y más',
@@ -50,6 +60,7 @@ class WalletManagementActionsWidget extends StatelessWidget {
         const SizedBox(height: 8),
 
         _buildActionTile(
+          tileKey: paymentMethodsKey,
           icon: Icons.account_balance_rounded,
           title: 'Métodos de Pago y Cobro',
           subtitle: 'Pago Móvil y Transferencias Bancarias',
@@ -59,6 +70,7 @@ class WalletManagementActionsWidget extends StatelessWidget {
         const SizedBox(height: 8),
 
         _buildActionTile(
+          tileKey: shippingAddressesKey,
           icon: Icons.local_shipping_rounded,
           title: 'Direcciones de Envío',
           subtitle: 'Oficinas Zoom y entregas Puerta a Puerta',
@@ -68,17 +80,19 @@ class WalletManagementActionsWidget extends StatelessWidget {
 
         const SizedBox(height: 8),
         _buildActionTile(
+          tileKey: supportKey,
           icon: Icons.support_agent_rounded,
           title: 'Soporte NESO',
           subtitle: 'Revisa tus tickets o abre una nueva consulta',
           isProtected: false,
-          onTap: () => _openSupportTickets(context),
+          onTap: onSupportTap ?? () => _openSupportTickets(context),
         ),
       ],
     );
   }
 
   Widget _buildActionTile({
+    Key? tileKey,
     required IconData icon,
     required String title,
     required String subtitle,
@@ -86,6 +100,7 @@ class WalletManagementActionsWidget extends StatelessWidget {
     required VoidCallback onTap,
   }) {
     return Material(
+      key: tileKey,
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,

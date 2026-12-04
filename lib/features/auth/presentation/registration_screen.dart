@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:comprasneso/core/services/biometric_service.dart';
+import 'package:comprasneso/core/tour/neso_tour_storage.dart';
 import 'package:comprasneso/features/auth/presentation/widgets/whatsapp_verification_widget.dart';
 import 'package:comprasneso/features/auth/presentation/widgets/personal_info_section.dart';
 import 'package:comprasneso/features/auth/presentation/widgets/identity_section.dart';
@@ -353,6 +355,14 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                   authEmail: authEmail,
                                   password: cleanPassword,
                                 );
+
+                                final registeredUid =
+                                    FirebaseAuth.instance.currentUser?.uid;
+                                if (registeredUid != null) {
+                                  await NesoTourStorage
+                                      .markEligibleAfterRegistration(
+                                          registeredUid);
+                                }
 
                                 if (mounted) {
                                   setState(() => _isLoading = false);

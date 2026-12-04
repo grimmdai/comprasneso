@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
+import 'package:comprasneso/core/tour/neso_tour_keys.dart';
 import 'package:comprasneso/features/wallet/data/bcv_rate_service.dart';
 import '../data/recharge_catalog_data.dart';
 import 'widgets/service_card_widget.dart';
@@ -8,7 +9,9 @@ import 'widgets/recharge_search_bar.dart';
 import 'recharge_packages_screen.dart';
 
 class RechargesScreen extends StatefulWidget {
-  const RechargesScreen({super.key});
+  final NesoTourKeys? tourKeys;
+
+  const RechargesScreen({super.key, this.tourKeys});
 
   @override
   State<RechargesScreen> createState() => _RechargesScreenState();
@@ -98,27 +101,25 @@ class _RechargesScreenState extends State<RechargesScreen> {
                   key: const PageStorageKey<String>('neso_recharges_scroll'),
                   controller: _scrollController,
                   slivers: [
-                    // Espacio ajustado bajo la barra de búsqueda flotante
                     const SliverToBoxAdapter(
                       child: SizedBox(height: 60),
                     ),
-
-                    // Chips de categorías
                     SliverToBoxAdapter(
-                      child: RechargeCategoryChips(
-                        categories: categories,
-                        selectedCategory: activeCategory,
-                        onCategorySelected: (category) {
-                          setState(() => _selectedCategory = category);
-                        },
+                      child: Column(
+                        key: widget.tourKeys?.rechargesOverview,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          RechargeCategoryChips(
+                            categories: categories,
+                            selectedCategory: activeCategory,
+                            onCategorySelected: (category) {
+                              setState(() => _selectedCategory = category);
+                            },
+                          ),
+                          RechargeInfoBanner(bcvRate: _bcvRate),
+                        ],
                       ),
                     ),
-
-                    // Banner informativo / Tasa BCV sin doble padding
-                    SliverToBoxAdapter(
-                      child: RechargeInfoBanner(bcvRate: _bcvRate),
-                    ),
-
                     if (filteredServices.isEmpty)
                       SliverFillRemaining(
                         hasScrollBody: false,
@@ -182,8 +183,6 @@ class _RechargesScreenState extends State<RechargesScreen> {
                 );
               },
             ),
-
-            // Barra de búsqueda flotante superior
             Positioned(
               top: 0,
               left: 0,

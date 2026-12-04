@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
 import 'package:comprasneso/core/models/product_model.dart';
 import 'package:comprasneso/core/models/product_group_model.dart';
+import 'package:comprasneso/core/tour/neso_tour_keys.dart';
 import '../data/catalog_repository.dart';
 import '../data/product_grouper_service.dart';
 import '../data/catalog_filter_service.dart';
@@ -15,7 +16,9 @@ import 'widgets/product_grid_card.dart';
 import 'product_detail_screen.dart';
 
 class CatalogScreen extends StatefulWidget {
-  const CatalogScreen({super.key});
+  final NesoTourKeys? tourKeys;
+
+  const CatalogScreen({super.key, this.tourKeys});
 
   @override
   State<CatalogScreen> createState() => _CatalogScreenState();
@@ -108,8 +111,8 @@ class _CatalogScreenState extends State<CatalogScreen>
         _scrollController.hasClients ? _scrollController.offset : null;
 
     setState(() {
-      final existingIndex =
-          _compareSelection.indexWhere((item) => item.baseName == group.baseName);
+      final existingIndex = _compareSelection
+          .indexWhere((item) => item.baseName == group.baseName);
       if (existingIndex != -1) {
         _compareSelection.removeAt(existingIndex);
       } else {
@@ -195,19 +198,22 @@ class _CatalogScreenState extends State<CatalogScreen>
                       child: SizedBox(height: 68),
                     ),
                     SliverToBoxAdapter(
-                      child: CatalogHeaderFilters(
-                        selectedFilter: selectedFilter,
-                        onFilterSelected: (filter) {
-                          setState(() {
-                            selectedFilter = filter;
-                          });
-                        },
-                        selectedPriceBracket: selectedPriceBracket,
-                        onPriceBracketSelected: (bracket) {
-                          setState(() {
-                            selectedPriceBracket = bracket;
-                          });
-                        },
+                      child: Container(
+                        key: widget.tourKeys?.catalogOverview,
+                        child: CatalogHeaderFilters(
+                          selectedFilter: selectedFilter,
+                          onFilterSelected: (filter) {
+                            setState(() {
+                              selectedFilter = filter;
+                            });
+                          },
+                          selectedPriceBracket: selectedPriceBracket,
+                          onPriceBracketSelected: (bracket) {
+                            setState(() {
+                              selectedPriceBracket = bracket;
+                            });
+                          },
+                        ),
                       ),
                     ),
                     if (showFeatured)
@@ -260,6 +266,9 @@ class _CatalogScreenState extends State<CatalogScreen>
                               );
 
                               return GestureDetector(
+                                key: index == 0
+                                    ? widget.tourKeys?.firstCatalogCard
+                                    : null,
                                 onLongPress: () => _toggleCompareGroup(group),
                                 child: Container(
                                   decoration: BoxDecoration(
