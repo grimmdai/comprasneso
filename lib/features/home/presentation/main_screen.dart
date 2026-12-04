@@ -6,6 +6,8 @@ import 'package:comprasneso/core/constants/app_colors.dart';
 import 'package:comprasneso/core/tour/neso_guided_tour.dart';
 import 'package:comprasneso/core/tour/neso_tour_keys.dart';
 import 'package:comprasneso/core/tour/neso_tour_storage.dart';
+import 'package:comprasneso/core/update/github_release_update_service.dart';
+import 'package:comprasneso/core/update/mandatory_update_banner.dart';
 import 'package:comprasneso/features/auth/data/session_service.dart';
 import 'package:comprasneso/features/wallet/data/installment_lifecycle_service.dart';
 import 'package:comprasneso/features/wallet/presentation/wallet_screen.dart';
@@ -25,6 +27,10 @@ class _MainScreenState extends State<MainScreen> {
   final PageController _pageController = PageController();
   final NesoTourKeys _tourKeys = NesoTourKeys();
   late final NesoGuidedTourController _tourController;
+
+  final GitHubReleaseUpdateService _updateService =
+      GitHubReleaseUpdateService();
+  GitHubReleaseInfo? _mandatoryRelease;
 
   String _userName = 'Usuario';
   String? _photoUrl;
@@ -71,8 +77,19 @@ class _MainScreenState extends State<MainScreen> {
 
   Future<void> _initializeStartupFlow() async {
     await _loadHeaderUserData();
+    await _checkMandatoryGitHubUpdate();
+    if (!mounted || _mandatoryRelease != null) return;
     await _checkInstallmentsAndRescission();
     await _maybeStartGuidedTour();
+  }
+
+  Future<void> _checkMandatoryGitHubUpdate() async {
+    if (!mounted) return;
+    try {
+      final release = await _updateService.checkMandatoryUpdate();
+      if (!mounted || release == null) return;
+      setState(() => _mandatoryRelease = release);
+    } catch (_) {}
   }
 
   Future<void> _maybeStartGuidedTour() async {
@@ -241,48 +258,59 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return NesoGuidedTourOverlay(
-      controller: _tourController,
-      child: Scaffold(
-        backgroundColor: NesoColors.background,
-        body: Stack(
-          children: [
-            PageView(
-              controller: _pageController,
-              physics: _tourController.isVisible
-                  ? const NeverScrollableScrollPhysics()
-                  : null,
-              onPageChanged: (index) {
-                setState(() => _currentIndex = index);
-              },
+    return Stack(
+      children: [
+        NesoGuidedTourOverlay(
+          controller: _tourController,
+          child: Scaffold(
+            backgroundColor: NesoColors.background,
+            body: Stack(
               children: [
-                WalletScreen(tourKeys: _tourKeys),
-                RechargesScreen(tourKeys: _tourKeys),
-                CatalogScreen(tourKeys: _tourKeys),
+                PageView(
+                  controller: _pageController,
+                  physics: _tourController.isVisible
+                      ? const NeverScrollableScrollPhysics()
+                      : null,
+                  onPageChanged: (index) {
+                    setState(() => _currentIndex = index);
+                  },
+                  children: [
+                    WalletScreen(tourKeys: _tourKeys),
+                    RechargesScreen(tourKeys: _tourKeys),
+                    CatalogScreen(tourKeys: _tourKeys),
+                  ],
+                ),
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(
+                    ignoring: _tourController.isVisible,
+                    child: MainBottomNavWidget(
+                      currentIndex: _currentIndex,
+                      onTap: (index) {
+                        setState(() => _currentIndex = index);
+                        _pageController.animateToPage(
+                          index,
+                          duration: const Duration(milliseconds: 280),
+                          curve: Curves.easeInOut,
+                        );
+                      },
+                    ),
+                  ),
+                ),
               ],
             ),
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: IgnorePointer(
-                ignoring: _tourController.isVisible,
-                child: MainBottomNavWidget(
-                  currentIndex: _currentIndex,
-                  onTap: (index) {
-                    setState(() => _currentIndex = index);
-                    _pageController.animateToPage(
-                      index,
-                      duration: const Duration(milliseconds: 280),
-                      curve: Curves.easeInOut,
-                    );
-                  },
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
+        if (_mandatoryRelease != null)
+          Positioned.fill(
+            child: MandatoryUpdateOverlay(
+              release: _mandatoryRelease!,
+              service: _updateService,
+            ),
+          ),
+      ],
     );
   }
 }
