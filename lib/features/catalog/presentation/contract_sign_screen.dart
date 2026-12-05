@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
 import 'package:comprasneso/core/models/product_model.dart';
 import 'package:comprasneso/features/catalog/data/contract_document_service.dart';
+import 'package:comprasneso/features/wallet/data/bcv_rate_service.dart';
 import 'contract_checkout_screen.dart';
 import 'widgets/contract_product_summary_card.dart';
 import 'widgets/contract_signature_pad.dart';
@@ -35,6 +36,8 @@ class _ContractSignScreenState extends State<ContractSignScreen> {
   bool _isLoadingClient = true;
   bool _isSigning = false;
 
+  late double _activeBcvRate;
+  Map _clientFields = const {};
   String _contractText = '';
   final List<List<Offset>> _strokes = [];
   List<Offset> _currentStroke = [];
@@ -42,25 +45,37 @@ class _ContractSignScreenState extends State<ContractSignScreen> {
   @override
   void initState() {
     super.initState();
+    _activeBcvRate = widget.bcvRate > 0 ? widget.bcvRate : 36.5;
     _loadContractData();
   }
 
-  Future<void> _loadContractData() async {
-    final clientFields = await ContractDocumentService.loadClientFields();
-    if (!mounted) return;
-
-    final builtText = ContractDocumentService.buildContractText(
+  String _composeContractText(Map clientFields, double bcvRate) {
+    return ContractDocumentService.buildContractText(
       product: widget.product,
       variantLabel: widget.variantLabel,
       installments: widget.installments,
       installmentAmount: widget.installmentAmount,
-      bcvRate: widget.bcvRate,
+      bcvRate: bcvRate,
       paymentFrequency: widget.paymentFrequency,
       clientFields: clientFields,
     );
+  }
+
+  Future<void> _loadContractData() async {
+    final results = await Future.wait([
+      ContractDocumentService.loadClientFields(),
+      BcvRateService.fetchBcvRate(),
+    ]);
+    if (!mounted) return;
+
+    final loadedFields = results[0] as Map;
+    final fetchedRate = results[1] as double;
+    final rateToUse = fetchedRate > 0 ? fetchedRate : _activeBcvRate;
 
     setState(() {
-      _contractText = builtText;
+      _clientFields = loadedFields;
+      _activeBcvRate = rateToUse;
+      _contractText = _composeContractText(loadedFields, rateToUse);
       _isLoadingClient = false;
     });
   }
@@ -116,7 +131,7 @@ class _ContractSignScreenState extends State<ContractSignScreen> {
   @override
   Widget build(BuildContext context) {
     final amountUSD = _amountDueTodayUSD;
-    final amountVES = amountUSD * widget.bcvRate;
+    final amountVES = amountUSD * _activeBcvRate;
 
     final planSummary = widget.installments == 0
         ? 'Contado — REF. ${widget.product.priceUSD.toStringAsFixed(2)}'
@@ -237,7 +252,7 @@ class _ContractSignScreenState extends State<ContractSignScreen> {
                               paymentFrequency: widget.paymentFrequency,
                               amountUSD: amountUSD,
                               amountVES: amountVES,
-                              bcvRate: widget.bcvRate,
+                              bcvRate: _activeBcvRate,
                               signatureStrokes: _strokes,
                             ),
                           ),

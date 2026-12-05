@@ -6,6 +6,7 @@ import 'package:comprasneso/core/constants/app_colors.dart';
 import 'package:comprasneso/core/models/product_model.dart';
 import 'package:comprasneso/core/utils/payment_discount_helper.dart';
 import 'package:comprasneso/core/utils/product_title_formatter.dart';
+import 'package:comprasneso/features/wallet/data/bcv_rate_service.dart';
 import 'contract_payment_details_screen.dart';
 
 class ContractCheckoutScreen extends StatefulWidget {
@@ -39,6 +40,20 @@ class ContractCheckoutScreen extends StatefulWidget {
 class _ContractCheckoutScreenState extends State<ContractCheckoutScreen> {
   String? _expandedCategory;
   Map? _selectedFinalMethod;
+  late double _activeBcvRate;
+
+  @override
+  void initState() {
+    super.initState();
+    _activeBcvRate = widget.bcvRate > 0 ? widget.bcvRate : 36.5;
+    _refreshBcvRate();
+  }
+
+  Future<void> _refreshBcvRate() async {
+    final latestRate = await BcvRateService.fetchBcvRate();
+    if (!mounted || latestRate <= 0) return;
+    setState(() => _activeBcvRate = latestRate);
+  }
 
   bool get _isWalletSelected =>
       _selectedFinalMethod?['isWallet'] == true ||
@@ -77,6 +92,7 @@ class _ContractCheckoutScreenState extends State<ContractCheckoutScreen> {
         : PaymentDiscountHelper.discountRateForMethod(_selectedFinalMethod);
     final hasDiscount = discountRate > 0;
     final displayUsd = _effectiveAmountUSD;
+    final displayVes = displayUsd * _activeBcvRate;
     final formattedEquipment = ProductTitleFormatter.formatModelAndVariant(
       widget.product.name,
       widget.variantLabel,
@@ -241,7 +257,7 @@ class _ContractCheckoutScreenState extends State<ContractCheckoutScreen> {
                                         TextStyle(color: NesoColors.textMuted),
                                   ),
                                   Text(
-                                    'Bs. ${widget.bcvRate.toStringAsFixed(2)}',
+                                    'Bs. ${_activeBcvRate.toStringAsFixed(2)}',
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.bold,
@@ -265,7 +281,7 @@ class _ContractCheckoutScreenState extends State<ContractCheckoutScreen> {
                                     ),
                                   ),
                                   Text(
-                                    'Bs. ${widget.amountVES.toStringAsFixed(2)}',
+                                    'Bs. ${displayVes.toStringAsFixed(2)}',
                                     style: const TextStyle(
                                       color: NesoColors.primary,
                                       fontWeight: FontWeight.bold,
@@ -435,8 +451,8 @@ class _ContractCheckoutScreenState extends State<ContractCheckoutScreen> {
                                         paymentFrequency:
                                             widget.paymentFrequency,
                                         amountUSD: displayUsd,
-                                        amountVES: widget.amountVES,
-                                        bcvRate: widget.bcvRate,
+                                        amountVES: displayVes,
+                                        bcvRate: _activeBcvRate,
                                         paymentMethodData:
                                             Map<String, dynamic>.from(
                                           _selectedFinalMethod!,
