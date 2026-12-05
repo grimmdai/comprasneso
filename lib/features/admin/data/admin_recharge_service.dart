@@ -12,6 +12,12 @@ class AdminRechargeService {
         .where('status', whereIn: ['pending', 'awaiting_finalization']).snapshots();
   }
 
+  double _toDouble(dynamic value) {
+    if (value == null) return 0.0;
+    if (value is num) return value.toDouble();
+    return double.tryParse(value.toString().replaceAll(',', '.')) ?? 0.0;
+  }
+
   bool _isExternalOrGameRecharge(Map<String, dynamic> data) {
     final type = (data['type'] ?? '').toString().toLowerCase().trim();
     final serviceName = (data['serviceName'] ?? '').toString().trim();
@@ -72,8 +78,9 @@ class AdminRechargeService {
     final rechargeSnap = await rechargeRef.get();
     final rechargeData = rechargeSnap.data() ?? const <String, dynamic>{};
 
-    final resolvedUserId =
-        userId.trim().isNotEmpty ? userId.trim() : (rechargeData['userId'] ?? '').toString();
+    final resolvedUserId = userId.trim().isNotEmpty
+        ? userId.trim()
+        : (rechargeData['userId'] ?? '').toString();
     final isExternal = _isExternalOrGameRecharge(rechargeData);
     final paidWithWallet = _wasPaidWithWallet(rechargeData);
 
@@ -100,11 +107,14 @@ class AdminRechargeService {
       final txRef = userDocRef.collection('transactions').doc();
       await txRef.set({
         'txId': txRef.id,
+        'rechargeId': docId,
         'amount': amountUSD,
         'amountVES': amountVES,
         'paymentMethod': paymentMethod,
         'reference': reference,
         'type': 'Recarga Acreditada',
+        'source': 'wallet',
+        'isWalletDebit': false,
         'description': 'Recarga aprobada por administración NESO',
         'date': FieldValue.serverTimestamp(),
       });
@@ -137,21 +147,65 @@ class AdminRechargeService {
     required Map<String, dynamic> rechargeData,
   }) async {
     final rechargeRef = _firestore.collection('wallet_recharges').doc(docId);
-    final userId = (rechargeData['userId'] ?? '').toString();
+    final latestSnap = await rechargeRef.get();
+    final mergedData = <String, dynamic>{
+      ...rechargeData,
+      if (latestSnap.exists && latestSnap.data() != null) ...latestSnap.data()!,
+    };
+
+    final userId = (mergedData['userId'] ?? '').toString().trim();
     final serviceName =
-        (rechargeData['serviceName'] ?? rechargeData['type'] ?? 'servicio')
-            .toString();
+        (mergedData['serviceName'] ?? mergedData['type'] ?? 'servicio')
+            .toString()
+            .trim();
     final packageName =
-        (rechargeData['packageTitle'] ?? rechargeData['packageName'] ?? '')
-            .toString();
+        (mergedData['packageTitle'] ?? mergedData['packageName'] ?? '')
+            .toString()
+            .trim();
+    final paidWithWallet = _wasPaidWithWallet(mergedData);
+    final amountUSD = _toDouble(mergedData['amountUSD']);
+    final amountVES = _toDouble(mergedData['amountVES']);
+    final paymentMethod =
+        (mergedData['paymentMethod'] ?? 'No especificado').toString();
+    final reference = (mergedData['reference'] ?? 'Sin referencia').toString();
 
     await rechargeRef.update({
       'status': 'finalized',
       'finalizedAt': FieldValue.serverTimestamp(),
     });
 
+    if (userId.isNotEmpty && userId != 'guest' && !paidWithWallet) {
+      final txCollection =
+          _firestore.collection('users').doc(userId).collection('transactions');
+      final existingSnap = await txCollection
+          .where('rechargeId', isEqualTo: docId)
+          .limit(1)
+          .get();
+
+      if (existingSnap.docs.isEmpty) {
+        final txRef = txCollection.doc();
+        final desc = packageName.isNotEmpty
+            ? '$serviceName · $packageName'
+            : serviceName;
+
+        await txRef.set({
+          'txId': txRef.id,
+          'rechargeId': docId,
+          'amount': amountUSD,
+          'amountVES': amountVES,
+          'paymentMethod': paymentMethod,
+          'reference': reference,
+          'type': 'Recarga Externa',
+          'source': 'external',
+          'isWalletDebit': false,
+          'description': desc,
+          'date': FieldValue.serverTimestamp(),
+        });
+      }
+    }
+
     final formattedPackage =
-        packageName.trim().isNotEmpty ? packageName.trim() : 'su paquete';
+        packageName.isNotEmpty ? packageName : 'su paquete';
 
     await _queueUserNotification(
       userId: userId,

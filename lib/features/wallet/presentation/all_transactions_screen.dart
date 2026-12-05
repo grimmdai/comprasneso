@@ -17,7 +17,8 @@ class AllTransactionsScreen extends StatelessWidget {
         elevation: 0,
         title: const Text(
           'Historial de Transacciones',
-          style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+          style: TextStyle(
+              color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
         ),
         iconTheme: const IconThemeData(color: Colors.white),
       ),
@@ -30,7 +31,8 @@ class AllTransactionsScreen extends StatelessWidget {
             .snapshots(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: NesoColors.primary));
+            return const Center(
+                child: CircularProgressIndicator(color: NesoColors.primary));
           }
 
           final docs = snapshot.hasData ? snapshot.data!.docs : const [];
@@ -53,13 +55,30 @@ class AllTransactionsScreen extends StatelessWidget {
 
               final txId = (tx['txId'] ?? doc.id).toString();
               final type = (tx['type'] ?? '').toString().toLowerCase();
-              final isPositive = type.contains('recarga') ||
-                  type.contains('acreditada') ||
-                  type.contains('recharge');
+              final isPositive =
+                  (type.contains('recarga') && !type.contains('extern')) ||
+                      type.contains('acreditada') ||
+                      type.contains('recharge');
+              final source = (tx['source'] ?? '').toString().toLowerCase();
+              final isExternal = !isPositive &&
+                  (source == 'external' || tx['isWalletDebit'] == false);
               final amountUSD = (tx['amount'] ?? 0.0) is num
                   ? (tx['amount'] as num).toDouble()
                   : double.tryParse((tx['amount'] ?? '0').toString()) ?? 0.0;
-              final description = (tx['description'] ?? 'Sin descripción').toString();
+              final description =
+                  (tx['description'] ?? 'Sin descripción').toString();
+
+              final String formattedAmount = isPositive
+                  ? '+\$${amountUSD.toStringAsFixed(2)}'
+                  : isExternal
+                      ? '\$${amountUSD.toStringAsFixed(2)}'
+                      : '-\$${amountUSD.toStringAsFixed(2)}';
+
+              final Color amountColor = isPositive
+                  ? Colors.green
+                  : isExternal
+                      ? Colors.white70
+                      : Colors.redAccent;
 
               var dateStr = 'Fecha reciente';
               if (tx['date'] != null && tx['date'] is Timestamp) {
@@ -88,6 +107,7 @@ class AllTransactionsScreen extends StatelessWidget {
                             txId: txId,
                             dateStr: dateStr,
                             isPositive: isPositive,
+                            isExternal: isExternal,
                           ),
                         ),
                       );
@@ -124,14 +144,17 @@ class AllTransactionsScreen extends StatelessWidget {
                                 const SizedBox(height: 4),
                                 Text(
                                   description,
-                                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                                  style: const TextStyle(
+                                      color: Colors.white, fontSize: 12),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
                                   dateStr,
-                                  style: const TextStyle(color: NesoColors.textMuted, fontSize: 10),
+                                  style: const TextStyle(
+                                      color: NesoColors.textMuted,
+                                      fontSize: 10),
                                 ),
                               ],
                             ),
@@ -140,15 +163,16 @@ class AllTransactionsScreen extends StatelessWidget {
                           Row(
                             children: [
                               Text(
-                                '${isPositive ? '+' : '-'}\$${amountUSD.toStringAsFixed(2)}',
+                                formattedAmount,
                                 style: TextStyle(
-                                  color: isPositive ? Colors.green : Colors.redAccent,
+                                  color: amountColor,
                                   fontWeight: FontWeight.bold,
                                   fontSize: 14,
                                 ),
                               ),
                               const SizedBox(width: 6),
-                              const Icon(Icons.chevron_right_rounded, color: NesoColors.textMuted, size: 18),
+                              const Icon(Icons.chevron_right_rounded,
+                                  color: NesoColors.textMuted, size: 18),
                             ],
                           ),
                         ],
@@ -170,6 +194,7 @@ class TransactionDetailScreen extends StatelessWidget {
   final String txId;
   final String dateStr;
   final bool isPositive;
+  final bool isExternal;
 
   const TransactionDetailScreen({
     super.key,
@@ -177,6 +202,7 @@ class TransactionDetailScreen extends StatelessWidget {
     required this.txId,
     required this.dateStr,
     required this.isPositive,
+    this.isExternal = false,
   });
 
   double _toDouble(dynamic value, [double fallback = 0.0]) {
@@ -191,13 +217,15 @@ class TransactionDetailScreen extends StatelessWidget {
 
     var contractPayload = <String, dynamic>{
       'userId': uid,
-      'productName': txData['description'] ?? txData['type'] ?? 'Operación NESO',
+      'productName':
+          txData['description'] ?? txData['type'] ?? 'Operación NESO',
       'variantLabel': '',
       'amountUSD': _toDouble(txData['amount']),
       'totalPriceUSD': _toDouble(txData['amount']),
       'amountVES': _toDouble(txData['amountVES'] ?? txData['bolivares']),
       'bcvRate': _toDouble(txData['bcvRate'], 1.0),
-      'paymentMethod': txData['paymentMethod'] ?? txData['method'] ?? 'No especificado',
+      'paymentMethod':
+          txData['paymentMethod'] ?? txData['method'] ?? 'No especificado',
       'reference': txData['reference'] ?? txData['referenceNumber'] ?? txId,
       'createdAt': txData['date'],
       'installments': 0,
@@ -248,10 +276,32 @@ class TransactionDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final amountUSD = _toDouble(txData['amount']);
     final amountVES = _toDouble(txData['amountVES'] ?? txData['bolivares']);
-    final paymentMethod = (txData['paymentMethod'] ?? txData['method'] ?? 'No especificado').toString();
-    final reference = (txData['reference'] ?? txData['referenceNumber'] ?? 'Sin referencia').toString();
+    final paymentMethod =
+        (txData['paymentMethod'] ?? txData['method'] ?? 'No especificado')
+            .toString();
+    final reference =
+        (txData['reference'] ?? txData['referenceNumber'] ?? 'Sin referencia')
+            .toString();
     final description = (txData['description'] ?? 'Sin descripción').toString();
     final type = (txData['type'] ?? 'Transacción').toString();
+
+    final String formattedAmount = isPositive
+        ? '+\$${amountUSD.toStringAsFixed(2)} USD'
+        : isExternal
+            ? '\$${amountUSD.toStringAsFixed(2)} USD'
+            : '-\$${amountUSD.toStringAsFixed(2)} USD';
+
+    final Color amountColor = isPositive
+        ? Colors.green
+        : isExternal
+            ? Colors.white70
+            : Colors.redAccent;
+
+    final IconData statusIcon = isPositive
+        ? Icons.arrow_downward_rounded
+        : isExternal
+            ? Icons.receipt_long_rounded
+            : Icons.arrow_upward_rounded;
 
     return Scaffold(
       backgroundColor: NesoColors.background,
@@ -260,7 +310,8 @@ class TransactionDetailScreen extends StatelessWidget {
         elevation: 0,
         title: const Text(
           'Detalle de Transacción',
-          style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+          style: TextStyle(
+              color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
         ),
         iconTheme: const IconThemeData(color: Colors.white),
       ),
@@ -281,25 +332,26 @@ class TransactionDetailScreen extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: (isPositive ? Colors.green : Colors.redAccent).withValues(alpha: 0.12),
+                      color: amountColor.withValues(alpha: 0.12),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
-                      isPositive ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
-                      color: isPositive ? Colors.green : Colors.redAccent,
+                      statusIcon,
+                      color: amountColor,
                       size: 32,
                     ),
                   ),
                   const SizedBox(height: 14),
                   Text(
                     type,
-                    style: const TextStyle(color: NesoColors.textMuted, fontSize: 13),
+                    style: const TextStyle(
+                        color: NesoColors.textMuted, fontSize: 13),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '${isPositive ? '+' : '-'}\$${amountUSD.toStringAsFixed(2)} USD',
+                    formattedAmount,
                     style: TextStyle(
-                      color: isPositive ? Colors.green : Colors.redAccent,
+                      color: amountColor,
                       fontSize: 26,
                       fontWeight: FontWeight.bold,
                     ),
@@ -358,7 +410,8 @@ class TransactionDetailScreen extends StatelessWidget {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: NesoColors.primary,
                   foregroundColor: Colors.black,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
                 icon: const Icon(Icons.receipt_long_rounded),
                 label: const Text(

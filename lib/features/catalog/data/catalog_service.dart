@@ -109,7 +109,14 @@ class CatalogService {
           transaction.update(userDoc, {'balance': currentBalance - amountUSD});
           transaction.set(txRef, {
             'txId': txRef.id,
+            'contractId': docRef.id,
             'amount': amountUSD,
+            'amountVES': amountVES,
+            'bcvRate': bcvRate,
+            'paymentMethod': 'Saldo Wallet NESO',
+            'reference': 'WALLET-DIRECTO',
+            'source': 'wallet',
+            'isWalletDebit': true,
             'type': 'Pago de Contrato',
             'description': 'Contrato de ${product.name} ($variantLabel)',
             'date': FieldValue.serverTimestamp(),

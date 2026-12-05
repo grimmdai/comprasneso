@@ -65,9 +65,13 @@ class WalletSectionsRowWidget extends StatelessWidget {
                       children: [
                         Text(
                           'Contratos',
-                          style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold),
                         ),
-                        Icon(Icons.description_outlined, color: NesoColors.primary, size: 16),
+                        Icon(Icons.description_outlined,
+                            color: NesoColors.primary, size: 16),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -80,10 +84,12 @@ class WalletSectionsRowWidget extends StatelessWidget {
                                 .snapshots()
                             : const Stream.empty(),
                         builder: (context, snapshot) {
-                          final rawDocs = snapshot.hasData ? snapshot.data!.docs : [];
+                          final rawDocs =
+                              snapshot.hasData ? snapshot.data!.docs : [];
                           final docs = rawDocs.where((doc) {
                             final data = doc.data() as Map<String, dynamic>?;
-                            final status = (data?['status'] ?? 'pending').toString();
+                            final status =
+                                (data?['status'] ?? 'pending').toString();
                             return _isVisibleContract(status);
                           }).toList();
 
@@ -94,7 +100,8 @@ class WalletSectionsRowWidget extends StatelessWidget {
                                 children: [
                                   Icon(
                                     Icons.folder_open_rounded,
-                                    color: NesoColors.textMuted.withValues(alpha: 0.5),
+                                    color: NesoColors.textMuted
+                                        .withValues(alpha: 0.5),
                                     size: 24,
                                   ),
                                   const SizedBox(height: 4),
@@ -115,19 +122,27 @@ class WalletSectionsRowWidget extends StatelessWidget {
                             physics: const NeverScrollableScrollPhysics(),
                             itemCount: docs.length > 2 ? 2 : docs.length,
                             itemBuilder: (context, index) {
-                              final data = docs[index].data() as Map<String, dynamic>;
-                              final title = (data['productName'] ?? data['title'] ?? 'Contrato NESO').toString();
-                              final amount = _toDouble(data['totalPriceUSD'] ?? data['amountUSD'] ?? data['amount']);
+                              final data =
+                                  docs[index].data() as Map<String, dynamic>;
+                              final title = (data['productName'] ??
+                                      data['title'] ??
+                                      'Contrato NESO')
+                                  .toString();
+                              final amount = _toDouble(data['totalPriceUSD'] ??
+                                  data['amountUSD'] ??
+                                  data['amount']);
 
                               return Container(
                                 margin: const EdgeInsets.only(bottom: 6),
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 6),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFF202020),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Expanded(
                                       child: Text(
@@ -197,9 +212,13 @@ class WalletSectionsRowWidget extends StatelessWidget {
                       children: [
                         Text(
                           'Transacciones',
-                          style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold),
                         ),
-                        Icon(Icons.receipt_long_rounded, color: NesoColors.primary, size: 16),
+                        Icon(Icons.receipt_long_rounded,
+                            color: NesoColors.primary, size: 16),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -214,7 +233,8 @@ class WalletSectionsRowWidget extends StatelessWidget {
                                 .snapshots()
                             : const Stream.empty(),
                         builder: (context, snapshot) {
-                          final docs = snapshot.hasData ? snapshot.data!.docs : [];
+                          final docs =
+                              snapshot.hasData ? snapshot.data!.docs : [];
 
                           if (docs.isEmpty) {
                             return Center(
@@ -223,7 +243,8 @@ class WalletSectionsRowWidget extends StatelessWidget {
                                 children: [
                                   Icon(
                                     Icons.receipt_outlined,
-                                    color: NesoColors.textMuted.withValues(alpha: 0.5),
+                                    color: NesoColors.textMuted
+                                        .withValues(alpha: 0.5),
                                     size: 24,
                                   ),
                                   const SizedBox(height: 4),
@@ -244,23 +265,49 @@ class WalletSectionsRowWidget extends StatelessWidget {
                             physics: const NeverScrollableScrollPhysics(),
                             itemCount: docs.length > 2 ? 2 : docs.length,
                             itemBuilder: (context, index) {
-                              final tx = docs[index].data() as Map<String, dynamic>;
-                              final String type = (tx['type'] ?? '').toString().toLowerCase();
-                              final bool isPositive = type.contains('recarga') ||
-                                  type.contains('acreditada') ||
-                                  type.contains('recharge');
+                              final tx =
+                                  docs[index].data() as Map<String, dynamic>;
+                              final String type =
+                                  (tx['type'] ?? '').toString().toLowerCase();
+                              final bool isPositive =
+                                  (type.contains('recarga') &&
+                                          !type.contains('extern')) ||
+                                      type.contains('acreditada') ||
+                                      type.contains('recharge');
+                              final String source =
+                                  (tx['source'] ?? '').toString().toLowerCase();
+                              final bool isExternal = !isPositive &&
+                                  (source == 'external' ||
+                                      tx['isWalletDebit'] == false);
                               final double amount = _toDouble(tx['amount']);
-                              final String label = (tx['description'] ?? tx['type'] ?? 'Movimiento').toString();
+                              final String label = (tx['description'] ??
+                                      tx['type'] ??
+                                      'Movimiento')
+                                  .toString();
+
+                              final String formattedAmount = isPositive
+                                  ? '+\$${amount.toStringAsFixed(2)}'
+                                  : isExternal
+                                      ? '\$${amount.toStringAsFixed(2)}'
+                                      : '-\$${amount.toStringAsFixed(2)}';
+
+                              final Color amountColor = isPositive
+                                  ? Colors.green
+                                  : isExternal
+                                      ? Colors.white70
+                                      : Colors.redAccent;
 
                               return Container(
                                 margin: const EdgeInsets.only(bottom: 6),
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 6),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFF202020),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Expanded(
                                       child: Text(
@@ -276,9 +323,9 @@ class WalletSectionsRowWidget extends StatelessWidget {
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
-                                      '${isPositive ? '+' : '-'}\$${amount.toStringAsFixed(2)}',
+                                      formattedAmount,
                                       style: TextStyle(
-                                        color: isPositive ? Colors.green : Colors.redAccent,
+                                        color: amountColor,
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,
                                       ),

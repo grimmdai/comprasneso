@@ -46,6 +46,8 @@ class AdminContractService {
         'type': installments <= 0
             ? 'Compra de Contado'
             : 'Contrato / Cuota Inicial',
+        'source': 'external',
+        'isWalletDebit': false,
         'amount': amountUSD,
         'amountVES': amountVES,
         'paymentMethod': paymentMethod,

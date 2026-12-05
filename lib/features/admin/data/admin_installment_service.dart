@@ -147,7 +147,10 @@ class AdminInstallmentService {
       batch.set(txRef, {
         'txId': txRef.id,
         'contractId': contractId,
+        'paymentId': docId,
         'type': 'Abono / Pago de Cuota',
+        'source': 'external',
+        'isWalletDebit': false,
         'amount': double.parse(amountUSD.toStringAsFixed(2)),
         'amountVES': double.parse(amountVES.toStringAsFixed(2)),
         'paymentMethod': paymentMethod,
