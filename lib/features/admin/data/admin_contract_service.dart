@@ -29,12 +29,8 @@ class AdminContractService {
   }) async {
     final cleanUserId = userId.trim();
     final cleanProductName = ProductTitleFormatter.cleanBaseName(productName);
-    final cleanVariant = ProductTitleFormatter.cleanVariantLabel(
-      variantLabel,
-      modelName: productName,
-    );
     final effectiveVariant =
-        cleanVariant.isNotEmpty ? cleanVariant : 'Estándar';
+        ProductTitleFormatter.cleanVariantLabel(variantLabel);
     final formattedTitle = ProductTitleFormatter.formatModelAndVariant(
       cleanProductName,
       effectiveVariant,

@@ -88,12 +88,8 @@ class PendingContractsSection extends StatelessWidget {
                     (data['variantLabel'] ?? 'Estándar').toString();
                 final cleanProductName =
                     ProductTitleFormatter.cleanBaseName(rawProductName);
-                final cleanVariant = ProductTitleFormatter.cleanVariantLabel(
-                  rawVariantLabel,
-                  modelName: rawProductName,
-                );
                 final effectiveVariant =
-                    cleanVariant.isNotEmpty ? cleanVariant : 'Estándar';
+                    ProductTitleFormatter.cleanVariantLabel(rawVariantLabel);
                 final formattedProduct =
                     ProductTitleFormatter.formatModelAndVariant(
                   cleanProductName,

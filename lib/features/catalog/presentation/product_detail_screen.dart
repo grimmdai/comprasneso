@@ -41,11 +41,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       variant,
       widget.group.baseName,
     );
-    final cleaned = ProductTitleFormatter.cleanVariantLabel(
-      extracted,
-      modelName: widget.group.baseName,
-    );
-    return cleaned.isNotEmpty ? cleaned : 'Estándar';
+    return ProductTitleFormatter.cleanVariantLabel(extracted);
   }
 
   Future<void> _openContractFlow(String variantLabel, double amount) async {
@@ -107,11 +103,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       fallback: _selectedVariant.name,
     );
     final variantLabel = _resolveVariantLabel(_selectedVariant);
-    final topBarTitle = ProductTitleFormatter.formatModelAndVariant(
-      cleanBaseName,
-      variantLabel,
-      separator: '•',
-    );
     final topInset = MediaQuery.of(context).padding.top;
     final bottomInset = MediaQuery.of(context).padding.bottom;
 
@@ -300,14 +291,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ),
           ),
 
-          // Botones superiores flotantes con glassmorphism
+          // Solo el modelo en el top header
           Positioned(
             top: 0,
             left: 0,
             right: 0,
             child: FloatingOrderTopBar(
               brand: widget.group.brand,
-              title: topBarTitle,
+              title: cleanBaseName,
               onBack: () => Navigator.pop(context),
             ),
           ),

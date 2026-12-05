@@ -24,20 +24,15 @@ class ProductTitleFormatter {
     final unique = <String>[];
     for (final part in parts) {
       final lower = part.toLowerCase();
-      final alreadyIncluded = unique.any(
-        (existing) =>
-            existing.toLowerCase() == lower ||
-            existing.toLowerCase().contains(lower),
-      );
-      if (!alreadyIncluded) {
+      final alreadyExists = unique.any((existing) => existing.toLowerCase() == lower);
+      if (!alreadyExists) {
         unique.add(part);
       }
     }
     return unique.join(' $separator ');
   }
 
-  /// Limpia capacidades, RAM y conectividad del nombre base sin borrar
-  /// el nombre del modelo.
+  /// Limpia capacidades duplicadas del nombre base conservando el modelo.
   static String cleanBaseName(String rawName, {String? fallback}) {
     var cleaned = rawName.trim();
     if (cleaned.isEmpty) {
@@ -60,39 +55,19 @@ class ProductTitleFormatter {
     return cleaned;
   }
 
-  /// Limpia y normaliza la etiqueta de variante para evitar duplicados.
-  static String cleanVariantLabel(String? rawVariant, {String? modelName}) {
+  /// Conserva la variante real (ej. "12GB / 256GB") sin borrarla ni duplicarla.
+  static String cleanVariantLabel(String? rawVariant) {
     var v = (rawVariant ?? '').trim();
-    if (v.isEmpty || v.toLowerCase() == 'estándar' || v.toLowerCase() == 'estandar') {
-      return '';
-    }
+    if (v.isEmpty) return 'Estándar';
 
     v = v.replaceAll(RegExp(r'^\(|\)$'), '').trim();
     v = dedupeDelimitedParts(v, separator: '•');
-    v = dedupeDelimitedParts(v, separator: '/');
+    v = v.replaceAll(RegExp(r'\s+'), ' ').trim();
 
-    if (v.isEmpty || v.toLowerCase() == 'estándar' || v.toLowerCase() == 'estandar') {
-      return '';
-    }
-
-    final modelLower = (modelName ?? '').toLowerCase();
-    final vLower = v.toLowerCase();
-    if (modelLower.isNotEmpty &&
-        (modelLower == vLower || _containsNormalizedToken(modelLower, vLower))) {
-      return '';
-    }
-
-    return v;
+    return v.isEmpty ? 'Estándar' : v;
   }
 
-  static bool _containsNormalizedToken(String haystack, String needle) {
-    final normHay = haystack.replaceAll(RegExp(r'\s+'), '');
-    final normNeedle = needle.replaceAll(RegExp(r'\s+'), '');
-    if (normNeedle.isEmpty) return false;
-    return normHay.contains(normNeedle);
-  }
-
-  /// Une modelo y variante evitando repetir almacenamiento o capacidad.
+  /// Une modelo limpio y variante sin repetir la variante si ya está incluida.
   static String formatModelAndVariant(
     String rawModelName,
     String? rawVariantLabel, {
@@ -100,16 +75,15 @@ class ProductTitleFormatter {
     bool wrapVariantInParentheses = false,
   }) {
     final base = cleanBaseName(rawModelName);
-    final variant = cleanVariantLabel(rawVariantLabel, modelName: rawModelName);
+    final variant = cleanVariantLabel(rawVariantLabel);
 
-    if (variant.isEmpty) {
+    if (variant.isEmpty || variant.toLowerCase() == 'estándar') {
       return base;
     }
 
-    final baseLower = base.toLowerCase();
-    final variantLower = variant.toLowerCase();
-    if (baseLower == variantLower ||
-        _containsNormalizedToken(baseLower, variantLower)) {
+    final normBase = base.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+    final normVariant = variant.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+    if (normBase.contains(normVariant)) {
       return base;
     }
 

@@ -102,11 +102,7 @@ class ContractDocumentService {
     required Map clientFields,
   }) {
     final baseProduct = generalizedProductName(product);
-    final cleanedVariant = ProductTitleFormatter.cleanVariantLabel(
-      variantLabel,
-      modelName: product.name,
-    );
-    final cleanVariant = cleanedVariant.isNotEmpty ? cleanedVariant : 'Estándar';
+    final cleanVariant = ProductTitleFormatter.cleanVariantLabel(variantLabel);
     final totalUSD = product.priceUSD;
     final unitInstallmentUSD = installments > 0
         ? (installmentAmount > 0 ? installmentAmount : totalUSD / installments)

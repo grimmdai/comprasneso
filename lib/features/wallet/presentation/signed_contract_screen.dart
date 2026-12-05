@@ -143,10 +143,7 @@ class _SignedContractScreenState extends State<SignedContractScreen> {
     final rawVariant =
         (widget.contractData['variantLabel'] ?? 'Estándar').toString();
     final cleanBase = ProductTitleFormatter.cleanBaseName(rawName);
-    final cleanVariant = ProductTitleFormatter.cleanVariantLabel(
-      rawVariant,
-      modelName: rawName,
-    );
+    final cleanVariant = ProductTitleFormatter.cleanVariantLabel(rawVariant);
 
     final product = Product(
       id: (widget.contractData['productId'] ?? '').toString(),
@@ -159,12 +156,12 @@ class _SignedContractScreenState extends State<SignedContractScreen> {
             widget.contractData['amountUSD'],
       ),
       description: '',
-      variant: cleanVariant.isNotEmpty ? cleanVariant : 'Estándar',
+      variant: cleanVariant,
     );
 
     final text = ContractDocumentService.buildContractText(
       product: product,
-      variantLabel: cleanVariant.isNotEmpty ? cleanVariant : 'Estándar',
+      variantLabel: cleanVariant,
       installments: _toInt(widget.contractData['installments']),
       installmentAmount:
           _toDouble(widget.contractData['installmentAmountUSD']),
@@ -213,6 +210,91 @@ class _SignedContractScreenState extends State<SignedContractScreen> {
     return buffer.toString();
   }
 
+  pw.Widget _buildPdfSignatureBox(String shortId) {
+    double minX = double.infinity;
+    double minY = double.infinity;
+    double maxX = -double.infinity;
+    double maxY = -double.infinity;
+
+    for (final stroke in _signatureStrokes) {
+      for (final pt in stroke) {
+        if (pt.dx < minX) minX = pt.dx;
+        if (pt.dy < minY) minY = pt.dy;
+        if (pt.dx > maxX) maxX = pt.dx;
+        if (pt.dy > maxY) maxY = pt.dy;
+      }
+    }
+
+    final hasValidBounds = _signatureStrokes.isNotEmpty &&
+        minX.isFinite &&
+        minY.isFinite &&
+        maxX.isFinite &&
+        maxY.isFinite;
+
+    const double boxW = 240;
+    const double boxH = 72;
+    const double pad = 8;
+
+    final spanW = hasValidBounds ? (maxX - minX) : 0.0;
+    final spanH = hasValidBounds ? (maxY - minY) : 0.0;
+    final scaleX = spanW > 1 ? (boxW - pad * 2) / spanW : 1.0;
+    final scaleY = spanH > 1 ? (boxH - pad * 2) / spanH : 1.0;
+    final scale = (scaleX < scaleY ? scaleX : scaleY).clamp(0.15, 1.5);
+
+    final offsetX = pad + ((boxW - pad * 2) - spanW * scale) / 2;
+    final offsetY = pad + ((boxH - pad * 2) - spanH * scale) / 2;
+
+    return pw.Container(
+      width: boxW,
+      height: boxH,
+      decoration: pw.BoxDecoration(
+        border: pw.Border.all(color: PdfColors.grey600, width: 0.8),
+        borderRadius: pw.BorderRadius.circular(4),
+      ),
+      child: hasValidBounds
+          ? pw.CustomPaint(
+              size: const PdfPoint(boxW, boxH),
+              painter: (PdfGraphics canvas, PdfPoint size) {
+                canvas
+                  ..setStrokeColor(PdfColors.black)
+                  ..setLineWidth(1.6);
+
+                for (final stroke in _signatureStrokes) {
+                  if (stroke.isEmpty) continue;
+                  final firstX = offsetX + (stroke.first.dx - minX) * scale;
+                  final firstY =
+                      boxH - (offsetY + (stroke.first.dy - minY) * scale);
+
+                  if (stroke.length == 1) {
+                    canvas
+                      ..drawEllipse(firstX, firstY, 1.2, 1.2)
+                      ..strokePath();
+                    continue;
+                  }
+
+                  canvas.moveTo(firstX, firstY);
+                  for (int i = 1; i < stroke.length; i++) {
+                    final px = offsetX + (stroke[i].dx - minX) * scale;
+                    final py =
+                        boxH - (offsetY + (stroke[i].dy - minY) * scale);
+                    canvas.lineTo(px, py);
+                  }
+                  canvas.strokePath();
+                }
+              },
+            )
+          : pw.Center(
+              child: pw.Text(
+                'Firmado digitalmente - Ref. $shortId',
+                style: const pw.TextStyle(
+                  fontSize: 8.5,
+                  color: PdfColors.grey700,
+                ),
+              ),
+            ),
+    );
+  }
+
   Future<void> _downloadSignedContractPdf() async {
     try {
       final pdf = pw.Document();
@@ -220,6 +302,7 @@ class _SignedContractScreenState extends State<SignedContractScreen> {
           ? widget.orderId.substring(0, 6).toUpperCase()
           : widget.orderId.toUpperCase();
       final fileName = 'Contrato-NESO-$shortId.pdf';
+      final paragraphs = _sanitizePdfText(_contractText).split('\n');
 
       pdf.addPage(
         pw.MultiPage(
@@ -227,37 +310,57 @@ class _SignedContractScreenState extends State<SignedContractScreen> {
           margin: const pw.EdgeInsets.all(24),
           build: (pw.Context ctx) {
             return [
-              pw.Text(
-                _sanitizePdfText(_contractText),
-                style: const pw.TextStyle(fontSize: 9.5, lineSpacing: 3.0),
-              ),
-              pw.SizedBox(height: 16),
-              pw.Text(
-                'FIRMA ELECTRONICA DEL CLIENTE:',
-                style: pw.TextStyle(
-                  fontSize: 9.5,
-                  fontWeight: pw.FontWeight.bold,
-                ),
-              ),
-              pw.SizedBox(height: 6),
-              pw.Container(
-                width: 260,
-                height: 90,
-                decoration: pw.BoxDecoration(
-                  border: pw.Border.all(color: PdfColors.grey600),
-                  borderRadius: pw.BorderRadius.circular(4),
-                ),
-                child: pw.Center(
+              ...paragraphs.map(
+                (line) => pw.Padding(
+                  padding: const pw.EdgeInsets.only(bottom: 2.5),
                   child: pw.Text(
-                    _signatureStrokes.isNotEmpty
-                        ? 'Firmado digitalmente (${_signatureStrokes.length} trazos registrados - Ref. $shortId)'
-                        : 'Sin firma registrada',
-                    style: const pw.TextStyle(
-                      fontSize: 8.5,
-                      color: PdfColors.grey700,
-                    ),
+                    line.isEmpty ? ' ' : line,
+                    style: const pw.TextStyle(fontSize: 9.2),
                   ),
                 ),
+              ),
+              pw.SizedBox(height: 14),
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
+                children: [
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text(
+                        'FIRMA DEL CLIENTE:',
+                        style: pw.TextStyle(
+                          fontSize: 9,
+                          fontWeight: pw.FontWeight.bold,
+                        ),
+                      ),
+                      pw.SizedBox(height: 4),
+                      _buildPdfSignatureBox(shortId),
+                    ],
+                  ),
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Container(
+                        width: 170,
+                        height: 1,
+                        color: PdfColors.black,
+                      ),
+                      pw.SizedBox(height: 4),
+                      pw.Text(
+                        'NESO - Daniel E. Martinez B.',
+                        style: pw.TextStyle(
+                          fontSize: 8.5,
+                          fontWeight: pw.FontWeight.bold,
+                        ),
+                      ),
+                      pw.Text(
+                        'RIF: V-30707210-2',
+                        style: const pw.TextStyle(fontSize: 8),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ];
           },

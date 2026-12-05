@@ -84,12 +84,8 @@ class CatalogService {
           paidWithWallet ? 'WALLET-DIRECTO' : reference.trim();
 
       final cleanProductName = ProductTitleFormatter.cleanBaseName(product.name);
-      final cleanVariant = ProductTitleFormatter.cleanVariantLabel(
-        variantLabel,
-        modelName: product.name,
-      );
       final effectiveVariant =
-          cleanVariant.isNotEmpty ? cleanVariant : 'Estándar';
+          ProductTitleFormatter.cleanVariantLabel(variantLabel);
       final displayProductTitle = ProductTitleFormatter.formatModelAndVariant(
         cleanProductName,
         effectiveVariant,
