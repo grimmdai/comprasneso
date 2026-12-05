@@ -229,7 +229,7 @@ class _SignedContractScreenState extends State<SignedContractScreen> {
             return [
               pw.Text(
                 _sanitizePdfText(_contractText),
-                style: const pw.TextStyle(fontSize: 9.5, lineHeight: 1.35),
+                style: const pw.TextStyle(fontSize: 9.5, lineSpacing: 3.0),
               ),
               pw.SizedBox(height: 16),
               pw.Text(
