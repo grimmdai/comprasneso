@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
+import 'package:comprasneso/core/utils/product_title_formatter.dart';
 import '../../data/admin_service.dart';
 import 'recharge_item_card.dart';
 
@@ -81,10 +82,24 @@ class PendingContractsSection extends StatelessWidget {
                 final data = doc.data() as Map<String, dynamic>;
                 final docId = doc.id;
                 final userId = (data['userId'] ?? '').toString();
-                final productName =
+                final rawProductName =
                     (data['productName'] ?? 'Equipo NESO').toString();
-                final variantLabel =
+                final rawVariantLabel =
                     (data['variantLabel'] ?? 'Estándar').toString();
+                final cleanProductName =
+                    ProductTitleFormatter.cleanBaseName(rawProductName);
+                final cleanVariant = ProductTitleFormatter.cleanVariantLabel(
+                  rawVariantLabel,
+                  modelName: rawProductName,
+                );
+                final effectiveVariant =
+                    cleanVariant.isNotEmpty ? cleanVariant : 'Estándar';
+                final formattedProduct =
+                    ProductTitleFormatter.formatModelAndVariant(
+                  cleanProductName,
+                  effectiveVariant,
+                  separator: '•',
+                );
                 final installments = _toInt(data['installments']);
                 final installmentAmountUSD =
                     _toDouble(data['installmentAmountUSD']);
@@ -96,8 +111,8 @@ class PendingContractsSection extends StatelessWidget {
                 final reference = (data['reference'] ?? '').toString();
 
                 final planText = installments <= 0
-                    ? '$productName ($variantLabel) · Contado'
-                    : '$productName ($variantLabel) · $installments cuotas ($paymentFrequency)';
+                    ? '$formattedProduct · Contado'
+                    : '$formattedProduct · $installments cuotas ($paymentFrequency)';
 
                 return RechargeItemCard(
                   data: data,
@@ -110,8 +125,8 @@ class PendingContractsSection extends StatelessWidget {
                       await adminService.approveContractOrder(
                         docId: docId,
                         userId: userId,
-                        productName: productName,
-                        variantLabel: variantLabel,
+                        productName: cleanProductName,
+                        variantLabel: effectiveVariant,
                         installments: installments,
                         installmentAmountUSD: installmentAmountUSD,
                         paymentFrequency: paymentFrequency,

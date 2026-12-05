@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
+import 'package:comprasneso/core/utils/product_title_formatter.dart';
 import 'package:comprasneso/features/wallet/presentation/neso_invoice_screen.dart';
 
 class AllTransactionsScreen extends StatelessWidget {
@@ -18,7 +19,10 @@ class AllTransactionsScreen extends StatelessWidget {
         title: const Text(
           'Historial de Transacciones',
           style: TextStyle(
-              color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         iconTheme: const IconThemeData(color: Colors.white),
       ),
@@ -32,7 +36,8 @@ class AllTransactionsScreen extends StatelessWidget {
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
-                child: CircularProgressIndicator(color: NesoColors.primary));
+              child: CircularProgressIndicator(color: NesoColors.primary),
+            );
           }
 
           final docs = snapshot.hasData ? snapshot.data!.docs : const [];
@@ -65,8 +70,10 @@ class AllTransactionsScreen extends StatelessWidget {
               final amountUSD = (tx['amount'] ?? 0.0) is num
                   ? (tx['amount'] as num).toDouble()
                   : double.tryParse((tx['amount'] ?? '0').toString()) ?? 0.0;
-              final description =
+              final rawDescription =
                   (tx['description'] ?? 'Sin descripción').toString();
+              final description =
+                  ProductTitleFormatter.dedupeDelimitedParts(rawDescription);
 
               final String formattedAmount = isPositive
                   ? '+\$${amountUSD.toStringAsFixed(2)}'
@@ -145,7 +152,9 @@ class AllTransactionsScreen extends StatelessWidget {
                                 Text(
                                   description,
                                   style: const TextStyle(
-                                      color: Colors.white, fontSize: 12),
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                  ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -153,8 +162,9 @@ class AllTransactionsScreen extends StatelessWidget {
                                 Text(
                                   dateStr,
                                   style: const TextStyle(
-                                      color: NesoColors.textMuted,
-                                      fontSize: 10),
+                                    color: NesoColors.textMuted,
+                                    fontSize: 10,
+                                  ),
                                 ),
                               ],
                             ),
@@ -171,8 +181,11 @@ class AllTransactionsScreen extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(width: 6),
-                              const Icon(Icons.chevron_right_rounded,
-                                  color: NesoColors.textMuted, size: 18),
+                              const Icon(
+                                Icons.chevron_right_rounded,
+                                color: NesoColors.textMuted,
+                                size: 18,
+                              ),
                             ],
                           ),
                         ],
@@ -217,8 +230,10 @@ class TransactionDetailScreen extends StatelessWidget {
 
     var contractPayload = <String, dynamic>{
       'userId': uid,
-      'productName':
-          txData['description'] ?? txData['type'] ?? 'Operación NESO',
+      'productName': ProductTitleFormatter.dedupeDelimitedParts(
+        (txData['description'] ?? txData['type'] ?? 'Operación NESO')
+            .toString(),
+      ),
       'variantLabel': '',
       'amountUSD': _toDouble(txData['amount']),
       'totalPriceUSD': _toDouble(txData['amount']),
@@ -282,7 +297,10 @@ class TransactionDetailScreen extends StatelessWidget {
     final reference =
         (txData['reference'] ?? txData['referenceNumber'] ?? 'Sin referencia')
             .toString();
-    final description = (txData['description'] ?? 'Sin descripción').toString();
+    final rawDescription =
+        (txData['description'] ?? 'Sin descripción').toString();
+    final description =
+        ProductTitleFormatter.dedupeDelimitedParts(rawDescription);
     final type = (txData['type'] ?? 'Transacción').toString();
 
     final String formattedAmount = isPositive
@@ -311,7 +329,10 @@ class TransactionDetailScreen extends StatelessWidget {
         title: const Text(
           'Detalle de Transacción',
           style: TextStyle(
-              color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         iconTheme: const IconThemeData(color: Colors.white),
       ),
@@ -345,7 +366,9 @@ class TransactionDetailScreen extends StatelessWidget {
                   Text(
                     type,
                     style: const TextStyle(
-                        color: NesoColors.textMuted, fontSize: 13),
+                      color: NesoColors.textMuted,
+                      fontSize: 13,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -411,7 +434,8 @@ class TransactionDetailScreen extends StatelessWidget {
                   backgroundColor: NesoColors.primary,
                   foregroundColor: Colors.black,
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 icon: const Icon(Icons.receipt_long_rounded),
                 label: const Text(
@@ -427,7 +451,11 @@ class TransactionDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildDetailRow(String label, String value, {bool isCopyable = false}) {
+  Widget _buildDetailRow(
+    String label,
+    String value, {
+    bool isCopyable = false,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.start,

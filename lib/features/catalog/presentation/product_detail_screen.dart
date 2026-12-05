@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
 import 'package:comprasneso/core/models/product_model.dart';
 import 'package:comprasneso/core/models/product_group_model.dart';
+import 'package:comprasneso/core/utils/product_title_formatter.dart';
 import '../data/payment_schedule_helper.dart';
 import '../data/product_grouper_service.dart';
 import 'contract_checkout_screen.dart';
@@ -33,6 +34,18 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   void initState() {
     super.initState();
     _selectedVariant = widget.group.variants.first;
+  }
+
+  String _resolveVariantLabel(Product variant) {
+    final extracted = ProductGrouperService.extractVariantLabel(
+      variant,
+      widget.group.baseName,
+    );
+    final cleaned = ProductTitleFormatter.cleanVariantLabel(
+      extracted,
+      modelName: widget.group.baseName,
+    );
+    return cleaned.isNotEmpty ? cleaned : 'Estándar';
   }
 
   Future<void> _openContractFlow(String variantLabel, double amount) async {
@@ -89,9 +102,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       totalPrice: currentPrice,
       installments: _selectedInstallments,
     );
-    final variantLabel = ProductGrouperService.extractVariantLabel(
-      _selectedVariant,
+    final cleanBaseName = ProductTitleFormatter.cleanBaseName(
       widget.group.baseName,
+      fallback: _selectedVariant.name,
+    );
+    final variantLabel = _resolveVariantLabel(_selectedVariant);
+    final topBarTitle = ProductTitleFormatter.formatModelAndVariant(
+      cleanBaseName,
+      variantLabel,
+      separator: '•',
     );
     final topInset = MediaQuery.of(context).padding.top;
     final bottomInset = MediaQuery.of(context).padding.bottom;
@@ -133,7 +152,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         fontWeight: FontWeight.w900,
                       ),
                     ),
-                    if (isAvailable)
+                    if (isAvailable && variantLabel != 'Estándar')
                       Text(
                         variantLabel,
                         style: const TextStyle(
@@ -160,10 +179,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     spacing: 8,
                     runSpacing: 8,
                     children: widget.group.variants.map((variant) {
-                      final label = ProductGrouperService.extractVariantLabel(
-                        variant,
-                        widget.group.baseName,
-                      );
+                      final label = _resolveVariantLabel(variant);
                       return OrderOptionPill(
                         label: label,
                         selected: variant.id == _selectedVariant.id,
@@ -291,7 +307,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             right: 0,
             child: FloatingOrderTopBar(
               brand: widget.group.brand,
-              title: widget.group.baseName,
+              title: topBarTitle,
               onBack: () => Navigator.pop(context),
             ),
           ),

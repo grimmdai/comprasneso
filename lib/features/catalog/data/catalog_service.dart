@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:comprasneso/core/models/product_model.dart';
 import 'package:comprasneso/core/services/email_service.dart';
+import 'package:comprasneso/core/utils/product_title_formatter.dart';
 
 class CatalogService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -82,6 +83,19 @@ class CatalogService {
       final cleanedReference =
           paidWithWallet ? 'WALLET-DIRECTO' : reference.trim();
 
+      final cleanProductName = ProductTitleFormatter.cleanBaseName(product.name);
+      final cleanVariant = ProductTitleFormatter.cleanVariantLabel(
+        variantLabel,
+        modelName: product.name,
+      );
+      final effectiveVariant =
+          cleanVariant.isNotEmpty ? cleanVariant : 'Estándar';
+      final displayProductTitle = ProductTitleFormatter.formatModelAndVariant(
+        cleanProductName,
+        effectiveVariant,
+        separator: '•',
+      );
+
       String base64Image = 'SALDO_WALLET';
       if (!paidWithWallet) {
         if (receiptImageBytes == null) return null;
@@ -118,7 +132,7 @@ class CatalogService {
             'source': 'wallet',
             'isWalletDebit': true,
             'type': 'Pago de Contrato',
-            'description': 'Contrato de ${product.name} ($variantLabel)',
+            'description': 'Contrato de $displayProductTitle',
             'date': FieldValue.serverTimestamp(),
           });
           return true;
@@ -133,9 +147,9 @@ class CatalogService {
         'clientName': clientName,
         'clientEmail': clientEmail,
         'productId': product.id,
-        'productName': product.name,
+        'productName': cleanProductName,
         'brand': product.brand,
-        'variantLabel': variantLabel,
+        'variantLabel': effectiveVariant,
         'totalPriceUSD': product.priceUSD,
         'installments': installments,
         'installmentAmountUSD': installmentAmountUSD,
@@ -156,8 +170,8 @@ class CatalogService {
       await EmailService.sendContractNotification(
         clientName: clientName,
         clientEmail: clientEmail,
-        productName: product.name,
-        variantLabel: variantLabel,
+        productName: cleanProductName,
+        variantLabel: effectiveVariant,
         installments: installments,
         installmentAmountUSD: installmentAmountUSD,
         totalPriceUSD: product.priceUSD,

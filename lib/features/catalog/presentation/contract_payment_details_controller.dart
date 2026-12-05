@@ -1,9 +1,9 @@
-// contract_payment_details_controller.dart
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:comprasneso/core/models/product_model.dart';
+import 'package:comprasneso/core/utils/product_title_formatter.dart';
 import '../data/catalog_service.dart';
 import 'contract_waiting_screen.dart';
 
@@ -149,12 +149,17 @@ class ContractPaymentDetailsController {
 
     if (orderId != null) {
       _timer?.cancel();
+      final displayProductName = ProductTitleFormatter.formatModelAndVariant(
+        product.name,
+        variantLabel,
+        separator: '•',
+      );
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
           builder: (_) => ContractWaitingScreen(
             contractOrderId: orderId,
-            productName: '${product.name} • $variantLabel',
+            productName: displayProductName,
             amountUSD: amountUSD,
           ),
         ),

@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:comprasneso/core/models/product_model.dart';
+import 'package:comprasneso/core/utils/product_title_formatter.dart';
 import 'package:comprasneso/features/catalog/data/payment_schedule_helper.dart';
 import 'package:comprasneso/features/catalog/data/product_grouper_service.dart';
 
@@ -8,39 +9,22 @@ class ContractDocumentService {
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   static final FirebaseAuth _auth = FirebaseAuth.instance;
 
-  static String _dedupeSegments(String raw) {
-    final parts = raw
-        .split('•')
-        .map((p) => p.trim())
-        .where((p) => p.isNotEmpty)
-        .toList();
-    final unique = <String>[];
-    for (final p in parts) {
-      if (!unique.any((u) => u.toLowerCase() == p.toLowerCase())) {
-        unique.add(p);
-      }
-    }
-    return unique.join(' • ');
-  }
-
   static String generalizedProductName(Product product) {
-    final base = ProductGrouperService.extractBaseName(product.name).trim();
-    final clean = base.isNotEmpty ? base : product.name.trim();
-    return _dedupeSegments(clean);
+    final groupedBase = ProductGrouperService.extractBaseName(product.name).trim();
+    final sourceName = groupedBase.isNotEmpty ? groupedBase : product.name.trim();
+    return ProductTitleFormatter.cleanBaseName(
+      sourceName,
+      fallback: product.name,
+    );
   }
 
   static String formattedProductTitle(Product product, String variantLabel) {
     final base = generalizedProductName(product);
-    final cleanVariant = _dedupeSegments(variantLabel.trim());
-    if (cleanVariant.isEmpty || cleanVariant.toLowerCase() == 'estándar') {
-      return base;
-    }
-    final baseLower = base.toLowerCase();
-    final varLower = cleanVariant.toLowerCase();
-    if (baseLower == varLower || baseLower.contains(varLower)) {
-      return base;
-    }
-    return '$base • $cleanVariant';
+    return ProductTitleFormatter.formatModelAndVariant(
+      base,
+      variantLabel,
+      separator: '•',
+    );
   }
 
   static Future loadClientFields() async {
@@ -118,9 +102,11 @@ class ContractDocumentService {
     required Map clientFields,
   }) {
     final baseProduct = generalizedProductName(product);
-    final cleanVariant = variantLabel.trim().isNotEmpty
-        ? _dedupeSegments(variantLabel.trim())
-        : 'Estándar';
+    final cleanedVariant = ProductTitleFormatter.cleanVariantLabel(
+      variantLabel,
+      modelName: product.name,
+    );
+    final cleanVariant = cleanedVariant.isNotEmpty ? cleanedVariant : 'Estándar';
     final totalUSD = product.priceUSD;
     final unitInstallmentUSD = installments > 0
         ? (installmentAmount > 0 ? installmentAmount : totalUSD / installments)

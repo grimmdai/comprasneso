@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
 import 'package:comprasneso/core/models/product_model.dart';
-import 'package:comprasneso/features/catalog/data/contract_document_service.dart';
+import 'package:comprasneso/core/utils/product_title_formatter.dart';
 
 class ContractProductSummaryCard extends StatelessWidget {
   final Product product;
@@ -17,7 +17,11 @@ class ContractProductSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = ContractDocumentService.formattedProductTitle(product, variantLabel);
+    final title = ProductTitleFormatter.formatModelAndVariant(
+      product.name,
+      variantLabel,
+      separator: '•',
+    );
     final hasImage = product.imageUrl.trim().isNotEmpty;
 
     return Container(

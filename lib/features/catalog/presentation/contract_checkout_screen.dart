@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
 import 'package:comprasneso/core/models/product_model.dart';
 import 'package:comprasneso/core/utils/payment_discount_helper.dart';
+import 'package:comprasneso/core/utils/product_title_formatter.dart';
 import 'contract_payment_details_screen.dart';
 
 class ContractCheckoutScreen extends StatefulWidget {
@@ -76,6 +77,11 @@ class _ContractCheckoutScreenState extends State<ContractCheckoutScreen> {
         : PaymentDiscountHelper.discountRateForMethod(_selectedFinalMethod);
     final hasDiscount = discountRate > 0;
     final displayUsd = _effectiveAmountUSD;
+    final formattedEquipment = ProductTitleFormatter.formatModelAndVariant(
+      widget.product.name,
+      widget.variantLabel,
+      separator: '•',
+    );
 
     return Scaffold(
       backgroundColor: NesoColors.background,
@@ -150,7 +156,7 @@ class _ContractCheckoutScreenState extends State<ContractCheckoutScreen> {
                                   ),
                                   Flexible(
                                     child: Text(
-                                      '${widget.product.name} (${widget.variantLabel})',
+                                      formattedEquipment,
                                       textAlign: TextAlign.end,
                                       style: const TextStyle(
                                         color: Colors.white,

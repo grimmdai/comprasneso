@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
+import 'package:comprasneso/core/utils/product_title_formatter.dart';
 import 'package:comprasneso/features/wallet/presentation/neso_invoice_screen.dart';
+import 'package:comprasneso/features/wallet/presentation/signed_contract_screen.dart';
 
 class AllContractsScreen extends StatelessWidget {
   final String userId;
@@ -24,45 +26,72 @@ class AllContractsScreen extends StatelessWidget {
         s == 'rescinded';
   }
 
-  Future<void> _openInvoiceForContract(
-    BuildContext context,
-    Map contractData,
-    String orderId,
-  ) async {
-    final installmentsList = [];
+  Future<List<dynamic>> _loadInstallments(String orderId) async {
+    final installmentsList = <dynamic>[];
+    if (userId.isEmpty) return installmentsList;
 
-    if (userId.isNotEmpty) {
-      final snap = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(userId)
-          .collection('installments')
-          .where('contractId', isEqualTo: orderId)
-          .get();
+    final snap = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(userId)
+        .collection('installments')
+        .where('contractId', isEqualTo: orderId)
+        .get();
 
-      for (final doc in snap.docs) {
-        final raw = doc.data();
-        if (raw is! Map) continue;
-        final d = Map.from(raw);
-        d['id'] = doc.id;
-        installmentsList.add(d);
-      }
-
-      installmentsList.sort((a, b) {
-        final mapA = a as Map;
-        final mapB = b as Map;
-        final ia = (mapA['installmentIndex'] is num) ? (mapA['installmentIndex'] as num).toInt() : 0;
-        final ib = (mapB['installmentIndex'] is num) ? (mapB['installmentIndex'] as num).toInt() : 0;
-        return ia.compareTo(ib);
-      });
+    for (final doc in snap.docs) {
+      final raw = doc.data();
+      final d = Map<String, dynamic>.from(raw);
+      d['id'] = doc.id;
+      installmentsList.add(d);
     }
 
+    installmentsList.sort((a, b) {
+      final mapA = a as Map;
+      final mapB = b as Map;
+      final ia = (mapA['installmentIndex'] is num)
+          ? (mapA['installmentIndex'] as num).toInt()
+          : 0;
+      final ib = (mapB['installmentIndex'] is num)
+          ? (mapB['installmentIndex'] as num).toInt()
+          : 0;
+      return ia.compareTo(ib);
+    });
+
+    return installmentsList;
+  }
+
+  Future<void> _openSignedContract(
+    BuildContext context,
+    Map<String, dynamic> contractData,
+    String orderId,
+  ) async {
+    final installmentsList = await _loadInstallments(orderId);
+    if (!context.mounted) return;
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SignedContractScreen(
+          contractData: Map<String, dynamic>.from(contractData),
+          orderId: orderId,
+          installmentsList: installmentsList,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openInvoiceForContract(
+    BuildContext context,
+    Map<String, dynamic> contractData,
+    String orderId,
+  ) async {
+    final installmentsList = await _loadInstallments(orderId);
     if (!context.mounted) return;
 
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => NesoInvoiceScreen(
-          contractData: Map.from(contractData),
+          contractData: Map<String, dynamic>.from(contractData),
           orderId: orderId,
           installmentsList: installmentsList,
         ),
@@ -79,7 +108,11 @@ class AllContractsScreen extends StatelessWidget {
         elevation: 0,
         title: const Text(
           'Mis Contratos y Financiamientos',
-          style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         iconTheme: const IconThemeData(color: Colors.white),
       ),
@@ -92,11 +125,13 @@ class AllContractsScreen extends StatelessWidget {
             : const Stream.empty(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: NesoColors.primary));
+            return const Center(
+              child: CircularProgressIndicator(color: NesoColors.primary),
+            );
           }
 
           final rawDocs = snapshot.hasData ? snapshot.data!.docs : const [];
-          final docs = [];
+          final docs = <QueryDocumentSnapshot>[];
           for (final doc in rawDocs) {
             final raw = doc.data();
             if (raw is! Map) continue;
@@ -108,7 +143,10 @@ class AllContractsScreen extends StatelessWidget {
 
           if (docs.isEmpty) {
             return const Center(
-              child: Text('No tienes contratos aprobados', style: TextStyle(color: NesoColors.textMuted)),
+              child: Text(
+                'No tienes contratos aprobados',
+                style: TextStyle(color: NesoColors.textMuted),
+              ),
             );
           }
 
@@ -118,14 +156,26 @@ class AllContractsScreen extends StatelessWidget {
             itemBuilder: (context, index) {
               final doc = docs[index];
               final rawData = doc.data();
-              final data = rawData is Map ? Map.from(rawData) : {};
+              final data = rawData is Map
+                  ? Map<String, dynamic>.from(rawData)
+                  : <String, dynamic>{};
               final orderId = (data['id'] ?? doc.id).toString();
-              final title = (data['productName'] ?? data['title'] ?? 'Financiamiento NESO').toString();
+              final title = (data['productName'] ??
+                      data['title'] ??
+                      'Financiamiento NESO')
+                  .toString();
               final variant = (data['variantLabel'] ?? '').toString();
+              final formattedTitle = ProductTitleFormatter.formatModelAndVariant(
+                title,
+                variant,
+                separator: '•',
+              );
               final installments = (data['installments'] is num)
                   ? (data['installments'] as num).toInt()
                   : int.tryParse((data['installments'] ?? '0').toString()) ?? 0;
-              final amount = _toDouble(data['totalPriceUSD'] ?? data['amountUSD'] ?? data['amount']);
+              final amount = _toDouble(
+                data['totalPriceUSD'] ?? data['amountUSD'] ?? data['amount'],
+              );
               final status = (data['status'] ?? 'approved').toString();
 
               return Container(
@@ -139,7 +189,7 @@ class AllContractsScreen extends StatelessWidget {
                   color: Colors.transparent,
                   child: InkWell(
                     borderRadius: BorderRadius.circular(12),
-                    onTap: () => _openInvoiceForContract(context, data, orderId),
+                    onTap: () => _openSignedContract(context, data, orderId),
                     child: Padding(
                       padding: const EdgeInsets.all(14),
                       child: Row(
@@ -150,7 +200,7 @@ class AllContractsScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  variant.isNotEmpty ? '$title • $variant' : title,
+                                  formattedTitle,
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontWeight: FontWeight.bold,
@@ -164,19 +214,52 @@ class AllContractsScreen extends StatelessWidget {
                                   installments > 0
                                       ? 'Financiamiento ($installments cuotas) • Estado: $status'
                                       : 'Contado • Estado: $status',
-                                  style: const TextStyle(color: NesoColors.textMuted, fontSize: 11),
+                                  style: const TextStyle(
+                                    color: NesoColors.textMuted,
+                                    fontSize: 11,
+                                  ),
                                 ),
-                                const SizedBox(height: 6),
-                                const Row(
+                                const SizedBox(height: 8),
+                                Row(
                                   children: [
-                                    Icon(Icons.receipt_long_rounded, size: 14, color: NesoColors.primary),
-                                    SizedBox(width: 4),
-                                    Text(
-                                      'Ver / Descargar Factura',
+                                    const Icon(
+                                      Icons.verified_user_outlined,
+                                      size: 14,
+                                      color: NesoColors.primary,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    const Text(
+                                      'Ver Contrato Firmado',
                                       style: TextStyle(
                                         color: NesoColors.primary,
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 14),
+                                    GestureDetector(
+                                      onTap: () => _openInvoiceForContract(
+                                        context,
+                                        data,
+                                        orderId,
+                                      ),
+                                      child: const Row(
+                                        children: [
+                                          Icon(
+                                            Icons.receipt_long_rounded,
+                                            size: 14,
+                                            color: Colors.white70,
+                                          ),
+                                          SizedBox(width: 4),
+                                          Text(
+                                            'Factura',
+                                            style: TextStyle(
+                                              color: Colors.white70,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ],
@@ -197,7 +280,11 @@ class AllContractsScreen extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              const Icon(Icons.chevron_right_rounded, color: NesoColors.textMuted, size: 18),
+                              const Icon(
+                                Icons.chevron_right_rounded,
+                                color: NesoColors.textMuted,
+                                size: 18,
+                              ),
                             ],
                           ),
                         ],

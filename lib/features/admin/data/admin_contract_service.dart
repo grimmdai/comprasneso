@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:comprasneso/core/utils/product_title_formatter.dart';
 
 class AdminContractService {
   final FirebaseFirestore _firestore;
@@ -27,11 +28,26 @@ class AdminContractService {
     required String reference,
   }) async {
     final cleanUserId = userId.trim();
+    final cleanProductName = ProductTitleFormatter.cleanBaseName(productName);
+    final cleanVariant = ProductTitleFormatter.cleanVariantLabel(
+      variantLabel,
+      modelName: productName,
+    );
+    final effectiveVariant =
+        cleanVariant.isNotEmpty ? cleanVariant : 'Estándar';
+    final formattedTitle = ProductTitleFormatter.formatModelAndVariant(
+      cleanProductName,
+      effectiveVariant,
+      separator: '•',
+    );
+
     final batch = _firestore.batch();
     final contractRef = _firestore.collection('contract_orders').doc(docId);
 
     batch.update(contractRef, {
       'status': 'approved',
+      'productName': cleanProductName,
+      'variantLabel': effectiveVariant,
       'approvedAt': FieldValue.serverTimestamp(),
     });
 
@@ -52,7 +68,7 @@ class AdminContractService {
         'amountVES': amountVES,
         'paymentMethod': paymentMethod,
         'reference': reference,
-        'description': '$productName ($variantLabel)',
+        'description': formattedTitle,
         'date': FieldValue.serverTimestamp(),
       });
 
@@ -64,7 +80,7 @@ class AdminContractService {
             'contractId': docId,
             'installmentIndex': 0,
             'isInitialPayment': true,
-            'title': 'Cuota Inicial • $productName',
+            'title': 'Cuota Inicial • $formattedTitle',
             'amount': initialAmount,
             'paidAmount': initialAmount,
             'status': 'paid',
@@ -85,7 +101,7 @@ class AdminContractService {
           batch.set(instRef, {
             'contractId': docId,
             'installmentIndex': i,
-            'title': 'Cuota $i/$installments • $productName',
+            'title': 'Cuota $i/$installments • $formattedTitle',
             'amount': double.parse(installmentAmountUSD.toStringAsFixed(2)),
             'paidAmount': 0.0,
             'status': 'pending',
@@ -98,8 +114,7 @@ class AdminContractService {
       final notifRef = userRef.collection('notifications').doc();
       batch.set(notifRef, {
         'title': '¡Contrato y Pago Aprobados!',
-        'body':
-            'Tu orden para $productName ($variantLabel) fue aprobada en NESO.',
+        'body': 'Tu orden para $formattedTitle fue aprobada en NESO.',
         'type': 'contract',
         'status': 'approved',
         'contractId': docId,
@@ -117,7 +132,13 @@ class AdminContractService {
     final snap = await contractRef.get();
     final data = snap.data() ?? const <String, dynamic>{};
     final userId = (data['userId'] ?? '').toString().trim();
-    final productName = (data['productName'] ?? 'tu equipo').toString();
+    final rawProductName = (data['productName'] ?? 'tu equipo').toString();
+    final rawVariant = (data['variantLabel'] ?? '').toString();
+    final productName = ProductTitleFormatter.formatModelAndVariant(
+      rawProductName,
+      rawVariant,
+      separator: '•',
+    );
 
     await contractRef.update({
       'status': 'rejected',

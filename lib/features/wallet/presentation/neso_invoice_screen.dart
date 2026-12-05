@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
 import 'package:comprasneso/core/services/neso_invoice_pdf_service.dart';
+import 'package:comprasneso/core/utils/product_title_formatter.dart';
 
 class NesoInvoiceScreen extends StatelessWidget {
   final Map<String, dynamic> contractData;
@@ -50,18 +50,26 @@ class NesoInvoiceScreen extends StatelessWidget {
       paidUSD * bcvRate,
     );
 
-    final shortId = orderId.length > 6 ? orderId.substring(0, 6).toUpperCase() : orderId.toUpperCase();
+    final shortId = orderId.length > 6
+        ? orderId.substring(0, 6).toUpperCase()
+        : orderId.toUpperCase();
     final controlNumber = 'NESO-2026-$shortId';
     final issueDate = _formatDate(contractData['createdAt']);
-    final productName = (contractData['productName'] ?? 'Producto NESO').toString();
+    final productName =
+        (contractData['productName'] ?? 'Producto NESO').toString();
     final variantLabel = (contractData['variantLabel'] ?? '').toString();
-    final itemDescription = variantLabel.isNotEmpty
-        ? '$productName • $variantLabel'
-        : productName;
+    final itemDescription = ProductTitleFormatter.formatModelAndVariant(
+      productName,
+      variantLabel,
+      separator: '•',
+    );
 
-    final fallbackClientName = (contractData['clientName'] ?? 'Cliente NESO').toString();
-    final paymentMethod = (contractData['paymentMethod'] ?? 'No especificado').toString();
-    final reference = (contractData['reference'] ?? 'Sin referencia').toString();
+    final fallbackClientName =
+        (contractData['clientName'] ?? 'Cliente NESO').toString();
+    final paymentMethod =
+        (contractData['paymentMethod'] ?? 'No especificado').toString();
+    final reference =
+        (contractData['reference'] ?? 'Sin referencia').toString();
 
     return Scaffold(
       backgroundColor: NesoColors.background,
@@ -71,12 +79,19 @@ class NesoInvoiceScreen extends StatelessWidget {
         iconTheme: const IconThemeData(color: NesoColors.primary),
         title: const Text(
           'Factura / Contrato NESO',
-          style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         actions: [
           IconButton(
             tooltip: 'Descargar PDF',
-            icon: const Icon(Icons.picture_as_pdf_rounded, color: NesoColors.primary),
+            icon: const Icon(
+              Icons.picture_as_pdf_rounded,
+              color: NesoColors.primary,
+            ),
             onPressed: () async {
               await NesoInvoicePdfService.downloadInvoicePdf(
                 context: context,
@@ -110,20 +125,30 @@ class NesoInvoiceScreen extends StatelessWidget {
             userData['secondName'],
             userData['firstLastName'],
             userData['secondLastName'],
-          ].where((e) => e != null && e.toString().trim().isNotEmpty).join(' ');
+          ]
+              .where((e) => e != null && e.toString().trim().isNotEmpty)
+              .join(' ');
 
-          final clientName = fullNameParts.isNotEmpty ? fullNameParts : fallbackClientName;
+          final clientName =
+              fullNameParts.isNotEmpty ? fullNameParts : fallbackClientName;
           final docType = (userData['docType'] ?? 'V').toString();
           final docNumber = (userData['docNumber'] ?? '').toString();
-          final docText = docNumber.isNotEmpty ? '$docType-$docNumber' : 'No especificado';
-          final phoneText = (userData['whatsapp'] ?? userData['phoneNumber'] ?? 'No especificado').toString();
+          final docText =
+              docNumber.isNotEmpty ? '$docType-$docNumber' : 'No especificado';
+          final phoneText = (userData['whatsapp'] ??
+                  userData['phoneNumber'] ??
+                  'No especificado')
+              .toString();
 
           final city = (addressMap['city'] ?? '').toString();
           final state = (addressMap['state'] ?? '').toString();
-          final locationText = [city, state].where((e) => e.trim().isNotEmpty).join(', ');
+          final locationText =
+              [city, state].where((e) => e.trim().isNotEmpty).join(', ');
           final street = (addressMap['street'] ?? '').toString();
           final municipality = (addressMap['municipality'] ?? '').toString();
-          final addressText = [street, municipality].where((e) => e.trim().isNotEmpty).join(' - ');
+          final addressText = [street, municipality]
+              .where((e) => e.trim().isNotEmpty)
+              .join(' - ');
 
           return SingleChildScrollView(
             padding: const EdgeInsets.all(18),
@@ -136,7 +161,9 @@ class NesoInvoiceScreen extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: NesoColors.surface,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: NesoColors.primary.withValues(alpha: 0.45)),
+                    border: Border.all(
+                      color: NesoColors.primary.withValues(alpha: 0.45),
+                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -146,11 +173,19 @@ class NesoInvoiceScreen extends StatelessWidget {
                         children: [
                           const Text(
                             'NESO',
-                            style: TextStyle(color: NesoColors.primary, fontSize: 22, fontWeight: FontWeight.bold),
+                            style: TextStyle(
+                              color: NesoColors.primary,
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                           Text(
                             controlNumber,
-                            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ],
                       ),
@@ -161,20 +196,38 @@ class NesoInvoiceScreen extends StatelessWidget {
                       const SizedBox(height: 4),
                       const Text(
                         'La Asunción, Nueva Esparta, Venezuela • Tel: (0424) 8035200',
-                        style: TextStyle(color: NesoColors.textMuted, fontSize: 11),
+                        style: TextStyle(
+                          color: NesoColors.textMuted,
+                          fontSize: 11,
+                        ),
                       ),
                       const Text(
                         'Correo: clientesneso@gmail.com',
-                        style: TextStyle(color: NesoColors.textMuted, fontSize: 11),
+                        style: TextStyle(
+                          color: NesoColors.textMuted,
+                          fontSize: 11,
+                        ),
                       ),
                       const Divider(color: Color(0xFF2E2E2E), height: 20),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Emisión: $issueDate', style: const TextStyle(color: Colors.white70, fontSize: 12)),
                           Text(
-                            installments > 0 ? 'Financiamiento ($installments cuotas)' : 'Contado',
-                            style: const TextStyle(color: NesoColors.primary, fontSize: 12, fontWeight: FontWeight.bold),
+                            'Emisión: $issueDate',
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
+                          Text(
+                            installments > 0
+                                ? 'Financiamiento ($installments cuotas)'
+                                : 'Contado',
+                            style: const TextStyle(
+                              color: NesoColors.primary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ],
                       ),
@@ -188,8 +241,18 @@ class NesoInvoiceScreen extends StatelessWidget {
                     _InfoLine('Nombre / Razón Social', clientName),
                     _InfoLine('C.I. / RIF', docText),
                     _InfoLine('Teléfono / WhatsApp', phoneText),
-                    _InfoLine('Ciudad / Estado', locationText.isNotEmpty ? locationText : 'No especificado'),
-                    _InfoLine('Dirección de Entrega', addressText.isNotEmpty ? addressText : 'No especificada'),
+                    _InfoLine(
+                      'Ciudad / Estado',
+                      locationText.isNotEmpty
+                          ? locationText
+                          : 'No especificado',
+                    ),
+                    _InfoLine(
+                      'Dirección de Entrega',
+                      addressText.isNotEmpty
+                          ? addressText
+                          : 'No especificada',
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -198,51 +261,78 @@ class NesoInvoiceScreen extends StatelessWidget {
                   children: [
                     _InfoLine('Cantidad', '1'),
                     _InfoLine('Descripción', itemDescription),
-                    _InfoLine('Método / Referencia', '$paymentMethod • Ref: $reference'),
+                    _InfoLine(
+                      'Método / Referencia',
+                      '$paymentMethod • Ref: $reference',
+                    ),
                     const Divider(color: Color(0xFF2E2E2E), height: 18),
-                    _InfoLine('TOTAL OPERACIÓN (USD)', '\$${totalUSD.toStringAsFixed(2)}', highlight: true),
-                    _InfoLine('TOTAL PAGADO EN BS (BCV)', 'Bs. ${totalVES.toStringAsFixed(2)}'),
+                    _InfoLine(
+                      'TOTAL OPERACIÓN (USD)',
+                      '\$${totalUSD.toStringAsFixed(2)}',
+                      highlight: true,
+                    ),
+                    _InfoLine(
+                      'TOTAL PAGADO EN BS (BCV)',
+                      'Bs. ${totalVES.toStringAsFixed(2)}',
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
                 if (installments > 0) ...[
                   _SectionCard(
-                    title: '3. HISTORIAL DE ABONOS Y CUOTAS (PLAN $installments CUOTAS)',
+                    title:
+                        '3. HISTORIAL DE ABONOS Y CUOTAS (PLAN $installments CUOTAS)',
                     children: installmentsList.isEmpty
                         ? [
                             const Text(
                               'Las cuotas se sincronizan automáticamente con tu calendario.',
-                              style: TextStyle(color: NesoColors.textMuted, fontSize: 12),
+                              style: TextStyle(
+                                color: NesoColors.textMuted,
+                                fontSize: 12,
+                              ),
                             ),
                           ]
                         : installmentsList.whereType().map((rawItem) {
                             final item = Map<String, dynamic>.from(rawItem);
-                            final label = (item['title'] ?? item['label'] ?? 'Cuota').toString();
-                            final dateLabel = (item['dateFormatted'] ?? _formatDate(item['dueDate'])).toString();
+                            final label =
+                                (item['title'] ?? item['label'] ?? 'Cuota')
+                                    .toString();
+                            final dateLabel = (item['dateFormatted'] ??
+                                    _formatDate(item['dueDate']))
+                                .toString();
                             final amt = _toDouble(item['amount']);
                             final amtVes = amt * bcvRate;
-                            final isPaid = (item['status'] ?? 'pending').toString() == 'paid';
+                            final isPaid =
+                                (item['status'] ?? 'pending').toString() ==
+                                    'paid';
 
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 10),
                               child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
                                           '$label (${isPaid ? "Pagada" : "Pendiente"})',
                                           style: TextStyle(
-                                            color: isPaid ? Colors.green : Colors.white,
+                                            color: isPaid
+                                                ? Colors.green
+                                                : Colors.white,
                                             fontSize: 12,
                                             fontWeight: FontWeight.bold,
                                           ),
                                         ),
                                         Text(
                                           'Fecha: $dateLabel',
-                                          style: const TextStyle(color: NesoColors.textMuted, fontSize: 11),
+                                          style: const TextStyle(
+                                            color: NesoColors.textMuted,
+                                            fontSize: 11,
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -260,7 +350,10 @@ class NesoInvoiceScreen extends StatelessWidget {
                                       ),
                                       Text(
                                         'Bs. ${amtVes.toStringAsFixed(2)}',
-                                        style: const TextStyle(color: Colors.white60, fontSize: 11),
+                                        style: const TextStyle(
+                                          color: Colors.white60,
+                                          fontSize: 11,
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -283,7 +376,10 @@ class NesoInvoiceScreen extends StatelessWidget {
                       contractData['signature'] != null
                           ? 'Firma digital del cliente registrada en contrato.'
                           : 'Recibido Conforme (Cliente): Firma y C.I. al momento de entrega.',
-                      style: const TextStyle(color: NesoColors.textMuted, fontSize: 12),
+                      style: const TextStyle(
+                        color: NesoColors.textMuted,
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                 ),
@@ -295,7 +391,9 @@ class NesoInvoiceScreen extends StatelessWidget {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: NesoColors.primary,
                       foregroundColor: Colors.black,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                     icon: const Icon(Icons.download_rounded),
                     label: const Text(
@@ -342,7 +440,11 @@ class _SectionCard extends StatelessWidget {
         children: [
           Text(
             title,
-            style: const TextStyle(color: NesoColors.primary, fontSize: 12, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+              color: NesoColors.primary,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           const SizedBox(height: 10),
           ...children,
@@ -367,7 +469,10 @@ class _InfoLine extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(color: NesoColors.textMuted, fontSize: 12)),
+          Text(
+            label,
+            style: const TextStyle(color: NesoColors.textMuted, fontSize: 12),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(

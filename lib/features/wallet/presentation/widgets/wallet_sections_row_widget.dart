@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
+import 'package:comprasneso/core/utils/product_title_formatter.dart';
 import '../all_transactions_screen.dart';
 import '../all_contracts_screen.dart';
 
@@ -66,12 +67,16 @@ class WalletSectionsRowWidget extends StatelessWidget {
                         Text(
                           'Contratos',
                           style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold),
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                        Icon(Icons.description_outlined,
-                            color: NesoColors.primary, size: 16),
+                        Icon(
+                          Icons.description_outlined,
+                          color: NesoColors.primary,
+                          size: 16,
+                        ),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -124,18 +129,30 @@ class WalletSectionsRowWidget extends StatelessWidget {
                             itemBuilder: (context, index) {
                               final data =
                                   docs[index].data() as Map<String, dynamic>;
-                              final title = (data['productName'] ??
+                              final rawTitle = (data['productName'] ??
                                       data['title'] ??
                                       'Contrato NESO')
                                   .toString();
-                              final amount = _toDouble(data['totalPriceUSD'] ??
-                                  data['amountUSD'] ??
-                                  data['amount']);
+                              final rawVariant =
+                                  (data['variantLabel'] ?? '').toString();
+                              final title =
+                                  ProductTitleFormatter.formatModelAndVariant(
+                                rawTitle,
+                                rawVariant,
+                                separator: '•',
+                              );
+                              final amount = _toDouble(
+                                data['totalPriceUSD'] ??
+                                    data['amountUSD'] ??
+                                    data['amount'],
+                              );
 
                               return Container(
                                 margin: const EdgeInsets.only(bottom: 6),
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 6),
+                                  horizontal: 8,
+                                  vertical: 6,
+                                ),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFF202020),
                                   borderRadius: BorderRadius.circular(8),
@@ -213,12 +230,16 @@ class WalletSectionsRowWidget extends StatelessWidget {
                         Text(
                           'Transacciones',
                           style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold),
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                        Icon(Icons.receipt_long_rounded,
-                            color: NesoColors.primary, size: 16),
+                        Icon(
+                          Icons.receipt_long_rounded,
+                          color: NesoColors.primary,
+                          size: 16,
+                        ),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -280,10 +301,14 @@ class WalletSectionsRowWidget extends StatelessWidget {
                                   (source == 'external' ||
                                       tx['isWalletDebit'] == false);
                               final double amount = _toDouble(tx['amount']);
-                              final String label = (tx['description'] ??
+                              final String rawLabel = (tx['description'] ??
                                       tx['type'] ??
                                       'Movimiento')
                                   .toString();
+                              final String label =
+                                  ProductTitleFormatter.dedupeDelimitedParts(
+                                rawLabel,
+                              );
 
                               final String formattedAmount = isPositive
                                   ? '+\$${amount.toStringAsFixed(2)}'
@@ -300,7 +325,9 @@ class WalletSectionsRowWidget extends StatelessWidget {
                               return Container(
                                 margin: const EdgeInsets.only(bottom: 6),
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 6),
+                                  horizontal: 8,
+                                  vertical: 6,
+                                ),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFF202020),
                                   borderRadius: BorderRadius.circular(8),
