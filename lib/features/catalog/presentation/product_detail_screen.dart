@@ -158,15 +158,22 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         fontWeight: FontWeight.w900,
                       ),
                     ),
-                    if (isAvailable && variantLabel != 'Estándar')
-                      Text(
-                        variantLabel,
-                        style: const TextStyle(
-                          color: NesoColors.textMuted,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
+                    if (isAvailable && variantLabel != 'Estándar') ...[
+                      const SizedBox(width: 12),
+                      Flexible(
+                        child: Text(
+                          variantLabel,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(
+                            color: NesoColors.textMuted,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
+                    ],
                   ],
                 ),
 
@@ -306,7 +313,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ),
           ),
 
-          // Solo el modelo en el top header
           Positioned(
             top: 0,
             left: 0,
@@ -318,7 +324,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ),
           ),
 
-          // Cápsula inferior flotante con glassmorphism
           Positioned(
             left: 0,
             right: 0,

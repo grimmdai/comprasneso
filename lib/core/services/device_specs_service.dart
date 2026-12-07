@@ -5,6 +5,20 @@ class DeviceSpecsService {
   final FirebaseFirestore _firestore;
   final String collectionName;
 
+  static const Set<String> _ignoredTokens = {
+    'plus',
+    'mini',
+    'pc',
+    'gb',
+    'tb',
+    'wifi',
+    'wi',
+    'fi',
+    'lte',
+    '5g',
+    '4g',
+  };
+
   DeviceSpecsService({
     FirebaseFirestore? firestore,
     this.collectionName = 'device_specs',
@@ -23,11 +37,24 @@ class DeviceSpecsService {
   /// sin afectar modelos con "+" como "Galaxy S25+" o "Galaxy Tab S10+".
   String stripCatalogConfigSuffix(String input) {
     return input
-        .replaceAll(RegExp(r'\s+\d+\s*GB\s*\+?\s*/.*$', caseSensitive: false), '')
-        .replaceAll(RegExp(r'\s+\d+\s*GB\s*\+\s*$', caseSensitive: false), '')
+        .replaceAll(
+          RegExp(r'\s+\d+\s*(?:GB|TB)\s*\+?\s*/.*$', caseSensitive: false),
+          '',
+        )
+        .replaceAll(
+          RegExp(r'\s+\d+\s*(?:GB|TB)\s*\+\s*$', caseSensitive: false),
+          '',
+        )
         .replaceAll(RegExp(r'\s+\+/[A-Za-z0-9\s-]+$'), '')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
+  }
+
+  Set<String> extractMeaningfulTokens(String input) {
+    return normalizeModelId(input)
+        .split('_')
+        .where((t) => t.isNotEmpty && !_ignoredTokens.contains(t))
+        .toSet();
   }
 
   Future<List<DeviceSpecModel>> fetchAllSpecs() async {
@@ -72,36 +99,92 @@ class DeviceSpecsService {
     return null;
   }
 
+  DeviceSpecModel? matchFromLoadedSpecs(
+    String modelName,
+    List<DeviceSpecModel> allSpecs,
+  ) {
+    final trimmed = modelName.trim();
+    if (trimmed.isEmpty || allSpecs.isEmpty) return null;
+
+    final lower = trimmed.toLowerCase();
+    final targetId = normalizeModelId(trimmed);
+    final strippedName = stripCatalogConfigSuffix(trimmed);
+    final strippedId = normalizeModelId(strippedName);
+
+    // 1. Coincidencia exacta por nombre o ID normalizado
+    for (final spec in allSpecs) {
+      if (spec.model.trim().toLowerCase() == lower ||
+          spec.id == targetId ||
+          normalizeModelId(spec.model) == targetId) {
+        return spec;
+      }
+    }
+
+    // 2. Coincidencia sin sufijo de configuración
+    if (strippedId.isNotEmpty) {
+      for (final spec in allSpecs) {
+        if (spec.id == strippedId || normalizeModelId(spec.model) == strippedId) {
+          return spec;
+        }
+      }
+    }
+
+    // 3. Coincidencia automática por tokens clave (marca + modelo + spec/procesador)
+    final queryTokens = extractMeaningfulTokens(trimmed);
+    if (queryTokens.isEmpty) return null;
+
+    final primaryToken = queryTokens.first;
+    DeviceSpecModel? bestMatch;
+    int bestScore = 0;
+
+    for (final spec in allSpecs) {
+      final docTokens = {
+        ...extractMeaningfulTokens(spec.id),
+        ...extractMeaningfulTokens(spec.model),
+      };
+
+      // Si el primer token (normalmente la marca, ej. "kamrui") no está presente, descartar
+      if (!docTokens.contains(primaryToken) &&
+          !spec.id.contains(primaryToken)) {
+        continue;
+      }
+
+      int score = 0;
+      for (final token in queryTokens) {
+        if (docTokens.contains(token)) {
+          score += 3;
+        } else if (spec.id.contains(token) ||
+            normalizeModelId(spec.model).contains(token)) {
+          score += 1;
+        }
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestMatch = spec;
+      }
+    }
+
+    return bestScore >= 4 ? bestMatch : null;
+  }
+
   Future<DeviceSpecModel?> getSpecByModel(String modelName) async {
     final trimmed = modelName.trim();
     if (trimmed.isEmpty) return null;
 
-    // 1. Búsqueda exacta (conserva "+" en Galaxy S+, Tab S+, etc.)
+    // 1. Intento directo por ID / normalizedModel (conserva "+" en S+ / Tab S+)
     final exactMatch = await _lookupSingleCandidate(trimmed);
     if (exactMatch != null) return exactMatch;
 
-    // 2. Fallback si el nombre del catálogo trae sufijo de RAM/procesador (ej. "16GB+/N5095")
+    // 2. Intento sin sufijo de configuración
     final withoutConfig = stripCatalogConfigSuffix(trimmed);
     if (withoutConfig.isNotEmpty && withoutConfig != trimmed) {
       final strippedMatch = await _lookupSingleCandidate(withoutConfig);
       if (strippedMatch != null) return strippedMatch;
     }
 
-    // 3. Búsqueda flexible contra los documentos sincronizados
+    // 3. Búsqueda automática contra todos los documentos de Firestore
     final allSpecs = await fetchAllSpecs();
-    final targetId = normalizeModelId(trimmed);
-    final strippedId = normalizeModelId(withoutConfig);
-
-    for (final spec in allSpecs) {
-      final specModelId = normalizeModelId(spec.model);
-      if (spec.id == targetId ||
-          specModelId == targetId ||
-          (strippedId.isNotEmpty &&
-              (spec.id == strippedId || specModelId == strippedId))) {
-        return spec;
-      }
-    }
-
-    return null;
+    return matchFromLoadedSpecs(trimmed, allSpecs);
   }
 }

@@ -66,29 +66,7 @@ class _VsModeScreenState extends State<VsModeScreen> {
 
   DeviceSpecModel? _findSpec(String? modelName) {
     if (modelName == null || modelName.trim().isEmpty) return null;
-    final cleanName = modelName.trim().toLowerCase();
-    final targetId = _specsService.normalizeModelId(modelName);
-    final strippedId = _specsService.normalizeModelId(
-      _specsService.stripCatalogConfigSuffix(modelName),
-    );
-
-    for (final spec in _allSpecs) {
-      if (spec.model.trim().toLowerCase() == cleanName) {
-        return spec;
-      }
-    }
-
-    for (final spec in _allSpecs) {
-      final specId = _specsService.normalizeModelId(spec.model);
-      if (spec.id == targetId ||
-          specId == targetId ||
-          (strippedId.isNotEmpty &&
-              (spec.id == strippedId || specId == strippedId))) {
-        return spec;
-      }
-    }
-
-    return null;
+    return _specsService.matchFromLoadedSpecs(modelName, _allSpecs);
   }
 
   Future<void> _selectModel(bool isLeft, DeviceSpecModel selected) async {
