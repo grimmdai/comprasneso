@@ -136,6 +136,10 @@ class CatalogCompareSheet extends StatelessWidget {
     final leftModelName = _formatTitle(firstGroup.baseName);
     final rightModelName = _formatTitle(secondGroup.baseName);
 
+    final fetchedCatalog = availableSpecs.isNotEmpty
+        ? availableSpecs
+        : await service.fetchAllSpecs();
+
     final leftSpec = await service.getSpecByModel(leftModelName) ??
         _fallbackSpec(service, leftModelName, firstGroup);
 
@@ -145,9 +149,9 @@ class CatalogCompareSheet extends StatelessWidget {
     if (!context.mounted) return;
 
     final mergedCatalog = <DeviceSpecModel>[
-      ...availableSpecs,
-      if (!availableSpecs.any((item) => item.id == leftSpec.id)) leftSpec,
-      if (!availableSpecs.any((item) => item.id == rightSpec.id)) rightSpec,
+      ...fetchedCatalog,
+      if (!fetchedCatalog.any((item) => item.id == leftSpec.id)) leftSpec,
+      if (!fetchedCatalog.any((item) => item.id == rightSpec.id)) rightSpec,
     ];
 
     Navigator.pop(context);

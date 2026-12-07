@@ -26,36 +26,64 @@ class VsModeScreen extends StatefulWidget {
 
 class _VsModeScreenState extends State<VsModeScreen> {
   final DeviceSpecsService _specsService = DeviceSpecsService();
+  late List<DeviceSpecModel> _allSpecs;
   DeviceSpecModel? _leftDevice;
   DeviceSpecModel? _rightDevice;
 
   @override
   void initState() {
     super.initState();
-    if (widget.catalogSpecs.isNotEmpty) {
-      _leftDevice =
-          _findSpec(widget.initialLeftModel) ?? widget.catalogSpecs.first;
+    _allSpecs = List<DeviceSpecModel>.from(widget.catalogSpecs);
+    if (_allSpecs.isNotEmpty) {
+      _leftDevice = _findSpec(widget.initialLeftModel) ?? _allSpecs.first;
       _rightDevice = _findSpec(widget.initialRightModel) ??
-          (widget.catalogSpecs.length > 1
-              ? widget.catalogSpecs[1]
-              : widget.catalogSpecs.first);
+          (_allSpecs.length > 1 ? _allSpecs[1] : _allSpecs.first);
     }
+    _syncLatestSpecs();
+  }
+
+  Future<void> _syncLatestSpecs() async {
+    final remoteSpecs = await _specsService.fetchAllSpecs();
+    if (!mounted || remoteSpecs.isEmpty) return;
+
+    final merged = <DeviceSpecModel>[...remoteSpecs];
+    for (final existing in _allSpecs) {
+      if (!merged.any((r) => r.id == existing.id)) {
+        merged.add(existing);
+      }
+    }
+
+    setState(() {
+      _allSpecs = merged;
+      if (_leftDevice != null) {
+        _leftDevice = _findSpec(_leftDevice!.model) ?? _leftDevice;
+      }
+      if (_rightDevice != null) {
+        _rightDevice = _findSpec(_rightDevice!.model) ?? _rightDevice;
+      }
+    });
   }
 
   DeviceSpecModel? _findSpec(String? modelName) {
     if (modelName == null || modelName.trim().isEmpty) return null;
     final cleanName = modelName.trim().toLowerCase();
     final targetId = _specsService.normalizeModelId(modelName);
+    final strippedId = _specsService.normalizeModelId(
+      _specsService.stripCatalogConfigSuffix(modelName),
+    );
 
-    for (final spec in widget.catalogSpecs) {
+    for (final spec in _allSpecs) {
       if (spec.model.trim().toLowerCase() == cleanName) {
         return spec;
       }
     }
 
-    for (final spec in widget.catalogSpecs) {
+    for (final spec in _allSpecs) {
+      final specId = _specsService.normalizeModelId(spec.model);
       if (spec.id == targetId ||
-          _specsService.normalizeModelId(spec.model) == targetId) {
+          specId == targetId ||
+          (strippedId.isNotEmpty &&
+              (spec.id == strippedId || specId == strippedId))) {
         return spec;
       }
     }
@@ -527,7 +555,7 @@ class _VsModeScreenState extends State<VsModeScreen> {
                       VsDeviceScoreHeader(left: left, right: right),
                       const SizedBox(height: 12),
                       VsDuelSelectorCard(
-                        options: widget.catalogSpecs,
+                        options: _allSpecs,
                         leftDevice: left,
                         rightDevice: right,
                         onLeftChanged: (v) => _selectModel(true, v),
