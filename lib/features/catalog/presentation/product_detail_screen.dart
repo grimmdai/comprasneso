@@ -3,6 +3,7 @@ import 'package:comprasneso/core/constants/app_colors.dart';
 import 'package:comprasneso/core/models/product_model.dart';
 import 'package:comprasneso/core/models/product_group_model.dart';
 import 'package:comprasneso/core/utils/product_title_formatter.dart';
+import 'package:comprasneso/features/wallet/data/bcv_rate_service.dart';
 import '../data/payment_schedule_helper.dart';
 import '../data/product_grouper_service.dart';
 import 'contract_checkout_screen.dart';
@@ -23,7 +24,7 @@ class ProductDetailScreen extends StatefulWidget {
 }
 
 class _ProductDetailScreenState extends State<ProductDetailScreen> {
-  static const double _defaultBcvRate = 918.77;
+  double _activeBcvRate = 36.5;
 
   late Product _selectedVariant;
   int _selectedInstallments = 0; // 0 = Contado, 3, 6, 9, 12 cuotas
@@ -34,6 +35,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   void initState() {
     super.initState();
     _selectedVariant = widget.group.variants.first;
+    _loadBcvRate();
+  }
+
+  Future<void> _loadBcvRate() async {
+    final rate = await BcvRateService.fetchBcvRate();
+    if (!mounted || rate <= 0) return;
+    setState(() => _activeBcvRate = rate);
   }
 
   String _resolveVariantLabel(Product variant) {
@@ -45,9 +53,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Future<void> _openContractFlow(String variantLabel, double amount) async {
+    final latestRate = await BcvRateService.fetchBcvRate();
+    final rateToUse = latestRate > 0 ? latestRate : _activeBcvRate;
+    if (mounted && rateToUse != _activeBcvRate) {
+      setState(() => _activeBcvRate = rateToUse);
+    }
+
     if (_selectedInstallments == 0) {
       final totalUSD = _selectedVariant.priceUSD;
-      final totalVES = totalUSD * _defaultBcvRate;
+      final totalVES = totalUSD * rateToUse;
 
       if (!mounted) return;
       Navigator.push(
@@ -61,7 +75,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             paymentFrequency: 'Contado',
             amountUSD: totalUSD,
             amountVES: totalVES,
-            bcvRate: _defaultBcvRate,
+            bcvRate: rateToUse,
             signatureStrokes: const [],
           ),
         ),
@@ -69,6 +83,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       return;
     }
 
+    if (!mounted) return;
     final signed = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -77,7 +92,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           variantLabel: variantLabel,
           installments: _selectedInstallments,
           installmentAmount: amount,
-          bcvRate: _defaultBcvRate,
+          bcvRate: rateToUse,
           paymentFrequency: _frequency,
         ),
       ),
