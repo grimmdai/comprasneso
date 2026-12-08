@@ -21,7 +21,7 @@ class NesoTourStepsFactory {
           vertical: 2,
         ),
         borderRadius: 20,
-        audioAssetPath: 'audio/step_1.mp3',
+        audioAssetPath: 'audio/audio_step_1.mp3',
       ),
       NesoTourStep(
         id: 'contracts_invoices',
@@ -37,7 +37,7 @@ class NesoTourStepsFactory {
           vertical: 2,
         ),
         borderRadius: 16,
-        audioAssetPath: 'audio/step_2.mp3',
+        audioAssetPath: 'audio/audio_step_2.mp3',
       ),
       NesoTourStep(
         id: 'game_accounts',
@@ -50,7 +50,7 @@ class NesoTourStepsFactory {
         icon: Icons.fingerprint_rounded,
         highlightPadding: EdgeInsets.zero,
         borderRadius: 14,
-        audioAssetPath: 'audio/step_3.mp3',
+        audioAssetPath: 'audio/audio_step_3.mp3',
       ),
       NesoTourStep(
         id: 'payment_methods',
@@ -63,7 +63,7 @@ class NesoTourStepsFactory {
         icon: Icons.account_balance_rounded,
         highlightPadding: EdgeInsets.zero,
         borderRadius: 14,
-        audioAssetPath: 'audio/step_4.mp3',
+        audioAssetPath: 'audio/audio_step_4.mp3',
       ),
       NesoTourStep(
         id: 'shipping_addresses',
@@ -76,7 +76,7 @@ class NesoTourStepsFactory {
         icon: Icons.local_shipping_rounded,
         highlightPadding: EdgeInsets.zero,
         borderRadius: 14,
-        audioAssetPath: 'audio/step_5.mp3',
+        audioAssetPath: 'audio/audio_step_5.mp3',
       ),
       NesoTourStep(
         id: 'support',
@@ -89,7 +89,7 @@ class NesoTourStepsFactory {
         icon: Icons.support_agent_rounded,
         highlightPadding: EdgeInsets.zero,
         borderRadius: 14,
-        audioAssetPath: 'audio/step_6.mp3',
+        audioAssetPath: 'audio/audio_step_6.mp3',
       ),
       NesoTourStep(
         id: 'recharges_screen',
@@ -105,7 +105,7 @@ class NesoTourStepsFactory {
           vertical: 4,
         ),
         borderRadius: 18,
-        audioAssetPath: 'audio/step_7.mp3',
+        audioAssetPath: 'audio/audio_step_7.mp3',
       ),
       NesoTourStep(
         id: 'catalog_screen',
@@ -121,7 +121,7 @@ class NesoTourStepsFactory {
           vertical: 4,
         ),
         borderRadius: 18,
-        audioAssetPath: 'audio/step_8.mp3',
+        audioAssetPath: 'audio/audio_step_8.mp3',
       ),
       NesoTourStep(
         id: 'catalog_compare',
@@ -135,7 +135,7 @@ class NesoTourStepsFactory {
         icon: Icons.compare_arrows_rounded,
         highlightPadding: const EdgeInsets.all(2),
         borderRadius: 16,
-        audioAssetPath: 'audio/step_9.mp3',
+        audioAssetPath: 'audio/audio_step_9.mp3',
       ),
     ];
   }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:comprasneso/core/constants/app_colors.dart';
 
 class MilanesoTutorialMascot extends StatefulWidget {
   final String stepId;
@@ -12,7 +13,7 @@ class MilanesoTutorialMascot extends StatefulWidget {
     super.key,
     required this.stepId,
     required this.audioAssetPath,
-    this.size = 76,
+    this.size = 132,
   });
 
   @override
@@ -23,7 +24,6 @@ class _MilanesoTutorialMascotState extends State<MilanesoTutorialMascot> {
   final AudioPlayer _player = AudioPlayer();
   final Random _random = Random();
 
-  StreamSubscription<PlayerState>? _stateSub;
   StreamSubscription<void>? _completeSub;
   Timer? _lipSyncTimer;
   Timer? _tailTimer;
@@ -38,16 +38,6 @@ class _MilanesoTutorialMascotState extends State<MilanesoTutorialMascot> {
   @override
   void initState() {
     super.initState();
-    _stateSub = _player.onPlayerStateChanged.listen((state) {
-      if (!mounted) return;
-      if (state == PlayerState.playing && !_isSpeaking && !_isTailLooping) {
-        _startLipSync();
-      } else if ((state == PlayerState.completed || state == PlayerState.stopped) &&
-          _isSpeaking) {
-        _finishSpeakingAndStartTail();
-      }
-    });
-
     _completeSub = _player.onPlayerComplete.listen((_) {
       if (!mounted) return;
       _finishSpeakingAndStartTail();
@@ -160,7 +150,6 @@ class _MilanesoTutorialMascotState extends State<MilanesoTutorialMascot> {
   void dispose() {
     _playSession++;
     _stopTimers();
-    _stateSub?.cancel();
     _completeSub?.cancel();
     _player.dispose();
     super.dispose();
@@ -171,23 +160,59 @@ class _MilanesoTutorialMascotState extends State<MilanesoTutorialMascot> {
     final asset = _activeSpriteAsset();
 
     return GestureDetector(
-      onTap: () {
-        if (!_isSpeaking) {
-          _startStepAudio();
-        }
-      },
-      child: SizedBox(
+      onTap: _startStepAudio,
+      child: Container(
         width: widget.size,
-        height: widget.size,
-        child: Image.asset(
-          asset,
-          gaplessPlayback: true,
-          fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => const Icon(
-            Icons.pets_rounded,
-            color: Colors.amber,
-            size: 40,
+        height: widget.size + 18,
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: Colors.black.withOpacity(0.28),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: _isSpeaking
+                ? NesoColors.primary.withOpacity(0.85)
+                : Colors.white.withOpacity(0.14),
+            width: _isSpeaking ? 1.5 : 1.0,
           ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Image.asset(
+                asset,
+                gaplessPlayback: true,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.pets_rounded,
+                  color: Colors.amber,
+                  size: 48,
+                ),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  _isSpeaking
+                      ? Icons.graphic_eq_rounded
+                      : Icons.replay_rounded,
+                  size: 12,
+                  color: _isSpeaking ? NesoColors.primary : Colors.white70,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  _isSpeaking ? 'Hablando' : 'Repetir',
+                  style: TextStyle(
+                    color: _isSpeaking ? NesoColors.primary : Colors.white70,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

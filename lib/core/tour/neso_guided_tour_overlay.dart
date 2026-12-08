@@ -88,7 +88,7 @@ class _NesoGuidedTourOverlayState extends State<NesoGuidedTourOverlay>
                       final bottomPadding =
                           MediaQuery.of(context).padding.bottom;
 
-                      const double estimatedCardHeight = 250.0;
+                      const double estimatedCardHeight = 295.0;
                       final bool targetIsInLowerHalf = rect != null &&
                           rect.center.dy > screenSize.height * 0.45;
 
@@ -446,9 +446,9 @@ class _GlassTourTooltipCard extends StatelessWidget {
                   MilanesoTutorialMascot(
                     stepId: step.id,
                     audioAssetPath: step.audioAssetPath,
-                    size: 76,
+                    size: 132,
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
