@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
+import 'milaneso_tutorial_mascot.dart';
 import 'neso_guided_tour_controller.dart';
 import 'neso_tour_step.dart';
 
@@ -87,8 +88,7 @@ class _NesoGuidedTourOverlayState extends State<NesoGuidedTourOverlay>
                       final bottomPadding =
                           MediaQuery.of(context).padding.bottom;
 
-                      // Estimación compacta de altura de tarjeta para posicionarla sin tapar el objetivo
-                      const double estimatedCardHeight = 225.0;
+                      const double estimatedCardHeight = 250.0;
                       final bool targetIsInLowerHalf = rect != null &&
                           rect.center.dy > screenSize.height * 0.45;
 
@@ -440,23 +440,41 @@ class _GlassTourTooltipCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              Text(
-                step.title,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  height: 1.2,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                step.description,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13.5,
-                  height: 1.42,
-                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  MilanesoTutorialMascot(
+                    stepId: step.id,
+                    audioAssetPath: step.audioAssetPath,
+                    size: 76,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          step.title,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            height: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          step.description,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13.5,
+                            height: 1.42,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 16),
               Row(

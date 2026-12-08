@@ -17,6 +17,7 @@ class NesoTourStep {
   final IconData icon;
   final EdgeInsets highlightPadding;
   final double borderRadius;
+  final String? audioAssetPath;
 
   const NesoTourStep({
     required this.id,
@@ -32,5 +33,6 @@ class NesoTourStep {
       vertical: 2,
     ),
     this.borderRadius = 16,
+    this.audioAssetPath,
   });
 }
