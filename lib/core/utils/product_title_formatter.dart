@@ -9,6 +9,11 @@ class ProductTitleFormatter {
     caseSensitive: false,
   );
 
+  static final RegExp _pcSpecSuffixPattern = RegExp(
+    r'(\s+\d+\s*(?:GB|TB)\s*\+?\s*(?:\d+\s*(?:GB|TB))?\s*/\s*[A-Za-z0-9\s.-]+$)|(\s+\d+\s*(?:GB|TB)\s*\+\s*$)|(\s*\+/\s*[A-Za-z0-9\s.-]+$)',
+    caseSensitive: false,
+  );
+
   static String dedupeDelimitedParts(String raw, {String separator = '•'}) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return '';
@@ -24,7 +29,8 @@ class ProductTitleFormatter {
     final unique = <String>[];
     for (final part in parts) {
       final lower = part.toLowerCase();
-      final alreadyExists = unique.any((existing) => existing.toLowerCase() == lower);
+      final alreadyExists =
+          unique.any((existing) => existing.toLowerCase() == lower);
       if (!alreadyExists) {
         unique.add(part);
       }
@@ -32,7 +38,7 @@ class ProductTitleFormatter {
     return unique.join(' $separator ');
   }
 
-  /// Limpia capacidades duplicadas del nombre base conservando el modelo.
+  /// Limpia capacidades y sufijos técnicos del nombre base conservando el modelo.
   static String cleanBaseName(String rawName, {String? fallback}) {
     var cleaned = rawName.trim();
     if (cleaned.isEmpty) {
@@ -41,6 +47,7 @@ class ProductTitleFormatter {
     if (cleaned.isEmpty) return 'Producto NESO';
 
     cleaned = dedupeDelimitedParts(cleaned, separator: '•');
+    cleaned = cleaned.replaceAll(_pcSpecSuffixPattern, '');
     cleaned = cleaned.replaceAll(_capacityPattern, '');
     cleaned = cleaned.replaceAll(_connectivityPattern, '');
     cleaned = cleaned.replaceAll(RegExp(r'\(\s*\)'), '');

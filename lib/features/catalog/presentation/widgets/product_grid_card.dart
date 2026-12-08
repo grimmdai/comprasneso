@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
 import 'package:comprasneso/core/models/product_group_model.dart';
+import 'package:comprasneso/core/utils/product_title_formatter.dart';
 
 class ProductGridCard extends StatelessWidget {
   final ProductGroup group;
@@ -27,6 +28,10 @@ class ProductGridCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final displayPrice = _resolveDisplayPrice();
     final isOutOfStock = displayPrice <= 0;
+    final cardTitle = ProductTitleFormatter.cleanBaseName(
+      group.baseName,
+      fallback: group.variants.isNotEmpty ? group.variants.first.name : '',
+    );
 
     return InkWell(
       onTap: onTap,
@@ -42,18 +47,29 @@ class ProductGridCard extends StatelessWidget {
             // Imagen del Producto
             Expanded(
               child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-                child: group.imageUrl.isNotEmpty && group.imageUrl.startsWith('http')
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(14)),
+                child: group.imageUrl.isNotEmpty &&
+                        group.imageUrl.startsWith('http')
                     ? Image.network(
                         group.imageUrl,
                         width: double.infinity,
                         fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => const Center(
-                          child: Icon(Icons.devices, size: 40, color: NesoColors.textMuted),
+                        errorBuilder: (context, error, stackTrace) =>
+                            const Center(
+                          child: Icon(
+                            Icons.devices,
+                            size: 40,
+                            color: NesoColors.textMuted,
+                          ),
                         ),
                       )
                     : const Center(
-                        child: Icon(Icons.devices, size: 40, color: NesoColors.textMuted),
+                        child: Icon(
+                          Icons.devices,
+                          size: 40,
+                          color: NesoColors.textMuted,
+                        ),
                       ),
               ),
             ),
@@ -74,7 +90,7 @@ class ProductGridCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    group.baseName,
+                    cardTitle,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -102,7 +118,10 @@ class ProductGridCard extends StatelessWidget {
                         if (group.hasMultipleVariants)
                           const Text(
                             'Desde ',
-                            style: TextStyle(color: NesoColors.textMuted, fontSize: 10),
+                            style: TextStyle(
+                              color: NesoColors.textMuted,
+                              fontSize: 10,
+                            ),
                           ),
                         Text(
                           'REF. ${displayPrice.toStringAsFixed(2)}',
@@ -121,7 +140,10 @@ class ProductGridCard extends StatelessWidget {
                         : (group.hasMultipleVariants
                             ? '${group.variants.length} versiones disponibles'
                             : 'Financiación disponible'),
-                    style: const TextStyle(color: NesoColors.textMuted, fontSize: 10),
+                    style: const TextStyle(
+                      color: NesoColors.textMuted,
+                      fontSize: 10,
+                    ),
                   ),
                 ],
               ),
