@@ -52,6 +52,7 @@ class DeviceSpecModel {
   final String id;
   final String model;
   final String category;
+  final String imageUrl;
   final String processor;
   final String gpu;
   final String ram;
@@ -79,6 +80,7 @@ class DeviceSpecModel {
     required this.id,
     required this.model,
     this.category = 'phone',
+    this.imageUrl = '',
     required this.processor,
     this.gpu = '',
     required this.ram,
@@ -138,6 +140,7 @@ class DeviceSpecModel {
       id: docId,
       model: (data['model'] ?? docId).toString(),
       category: rawCat.isEmpty ? 'phone' : rawCat,
+      imageUrl: (data['imageUrl'] ?? '').toString().trim(),
       processor: (data['processor'] ?? '').toString(),
       gpu: (data['gpu'] ?? '').toString(),
       ram: (data['ram'] ?? '').toString(),

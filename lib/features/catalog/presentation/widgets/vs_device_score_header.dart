@@ -44,6 +44,7 @@ class VsDeviceScoreHeader extends StatelessWidget {
           Expanded(
             child: _DeviceDuelSide(
               modelName: left.model,
+              imageUrl: left.imageUrl,
               assetPath: _assetPathForModel(left.model),
               score: leftScore,
               ringColor: NesoColors.primary,
@@ -65,6 +66,7 @@ class VsDeviceScoreHeader extends StatelessWidget {
           Expanded(
             child: _DeviceDuelSide(
               modelName: right.model,
+              imageUrl: right.imageUrl,
               assetPath: _assetPathForModel(right.model),
               score: rightScore,
               ringColor: const Color(0xFF2DD4BF),
@@ -79,6 +81,7 @@ class VsDeviceScoreHeader extends StatelessWidget {
 
 class _DeviceDuelSide extends StatelessWidget {
   final String modelName;
+  final String imageUrl;
   final String assetPath;
   final double score;
   final Color ringColor;
@@ -86,11 +89,40 @@ class _DeviceDuelSide extends StatelessWidget {
 
   const _DeviceDuelSide({
     required this.modelName,
+    required this.imageUrl,
     required this.assetPath,
     required this.score,
     required this.ringColor,
     required this.isWinner,
   });
+
+  Widget _buildFallbackIcon() {
+    return Icon(
+      Icons.smartphone,
+      size: 56,
+      color: Colors.white.withValues(alpha: 0.35),
+    );
+  }
+
+  Widget _buildAssetFallback() {
+    return Image.asset(
+      assetPath,
+      fit: BoxFit.contain,
+      errorBuilder: (_, __, ___) => _buildFallbackIcon(),
+    );
+  }
+
+  Widget _buildDeviceImage() {
+    final trimmedUrl = imageUrl.trim();
+    if (trimmedUrl.startsWith('http://') || trimmedUrl.startsWith('https://')) {
+      return Image.network(
+        trimmedUrl,
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => _buildAssetFallback(),
+      );
+    }
+    return _buildAssetFallback();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -99,15 +131,7 @@ class _DeviceDuelSide extends StatelessWidget {
       children: [
         SizedBox(
           height: 105,
-          child: Image.asset(
-            assetPath,
-            fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => Icon(
-              Icons.smartphone,
-              size: 56,
-              color: Colors.white.withValues(alpha: 0.35),
-            ),
-          ),
+          child: _buildDeviceImage(),
         ),
         const SizedBox(height: 6),
         Text(
