@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:comprasneso/core/config/neso_payment_config.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
 import 'package:comprasneso/core/models/product_model.dart';
 import 'package:comprasneso/core/utils/payment_discount_helper.dart';
@@ -361,13 +362,7 @@ class _ContractCheckoutScreenState extends State<ContractCheckoutScreen> {
                     ),
                     const SizedBox(height: 10),
                     _buildDirectLogoCard(
-                      methodData: {
-                        'title': 'PayPal (USD)',
-                        'type': 'Plataforma Internacional',
-                        'bank': 'PayPal',
-                        'email': 'grimmsstore@gmail.com',
-                        'logo': 'assets/images/paypal.png',
-                      },
+                      methodData: NesoPaymentConfig.paypalMethodData,
                     ),
                     const SizedBox(height: 10),
                     _buildDirectLogoCard(
@@ -442,7 +437,8 @@ class _ContractCheckoutScreenState extends State<ContractCheckoutScreen> {
                                   Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (_) => ContractPaymentDetailsScreen(
+                                      builder: (_) =>
+                                          ContractPaymentDetailsScreen(
                                         product: widget.product,
                                         variantLabel: widget.variantLabel,
                                         installments: widget.installments,

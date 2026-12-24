@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:comprasneso/core/config/neso_payment_config.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
 import 'package:comprasneso/core/utils/payment_discount_helper.dart';
 
@@ -176,13 +177,7 @@ class _CheckoutPaymentMethodsSectionState
         ),
         const SizedBox(height: 10),
         _buildDirectLogoCard(
-          methodData: {
-            'title': 'PayPal (USD)',
-            'type': 'Plataforma Internacional',
-            'bank': 'PayPal',
-            'email': 'grimmsstore@gmail.com',
-            'logo': 'assets/images/paypal.png',
-          },
+          methodData: NesoPaymentConfig.paypalMethodData,
         ),
         const SizedBox(height: 10),
         _buildDirectLogoCard(

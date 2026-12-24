@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:comprasneso/core/config/neso_payment_config.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
 import 'wallet_payment_details_screen.dart';
 
@@ -30,13 +31,15 @@ class _WalletCheckoutScreenState extends State<WalletCheckoutScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: NesoColors.primary, size: 20),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded,
+              color: NesoColors.primary, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
         titleSpacing: 0,
         title: const Text(
           'Seleccionar Método de Pago',
-          style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+          style: TextStyle(
+              color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
         ),
         centerTitle: false,
       ),
@@ -50,31 +53,47 @@ class _WalletCheckoutScreenState extends State<WalletCheckoutScreen> {
               decoration: BoxDecoration(
                 color: NesoColors.surface,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: NesoColors.primary.withOpacity(0.3)),
+                border: Border.all(
+                    color: NesoColors.primary.withValues(alpha: 0.3)),
               ),
               child: Column(
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Monto a Recargar:', style: TextStyle(color: NesoColors.textMuted)),
-                      Text('\$${widget.amountUSD.toStringAsFixed(2)}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                      const Text('Monto a Recargar:',
+                          style: TextStyle(color: NesoColors.textMuted)),
+                      Text('\$${widget.amountUSD.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold)),
                     ],
                   ),
                   const SizedBox(height: 8),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Tasa BCV:', style: TextStyle(color: NesoColors.textMuted)),
-                      Text('Bs. ${widget.bcvRate.toStringAsFixed(2)}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                      const Text('Tasa BCV:',
+                          style: TextStyle(color: NesoColors.textMuted)),
+                      Text('Bs. ${widget.bcvRate.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold)),
                     ],
                   ),
                   const Divider(color: Color(0xFF333333), height: 20),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Total a pagar:', style: TextStyle(color: NesoColors.primary, fontWeight: FontWeight.bold)),
-                      Text('Bs. ${widget.amountVES.toStringAsFixed(2)}', style: const TextStyle(color: NesoColors.primary, fontWeight: FontWeight.bold, fontSize: 16)),
+                      const Text('Total a pagar:',
+                          style: TextStyle(
+                              color: NesoColors.primary,
+                              fontWeight: FontWeight.bold)),
+                      Text('Bs. ${widget.amountVES.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                              color: NesoColors.primary,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16)),
                     ],
                   ),
                 ],
@@ -83,7 +102,10 @@ class _WalletCheckoutScreenState extends State<WalletCheckoutScreen> {
             const SizedBox(height: 20),
             const Text(
               'Elige con qué deseas pagar',
-              style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 10),
             Expanded(
@@ -140,13 +162,7 @@ class _WalletCheckoutScreenState extends State<WalletCheckoutScreen> {
                   ),
                   const SizedBox(height: 10),
                   _buildDirectLogoCard(
-                    methodData: {
-                      'title': 'PayPal (USD)',
-                      'type': 'Plataforma Internacional',
-                      'bank': 'PayPal',
-                      'email': 'grimmsstore@gmail.com',
-                      'logo': 'assets/images/paypal.png',
-                    },
+                    methodData: NesoPaymentConfig.paypalMethodData,
                   ),
                   const SizedBox(height: 10),
                   _buildDirectLogoCard(
@@ -178,9 +194,14 @@ class _WalletCheckoutScreenState extends State<WalletCheckoutScreen> {
               height: 50,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _selectedFinalMethod != null ? NesoColors.primary : Colors.grey.shade800,
-                  foregroundColor: _selectedFinalMethod != null ? Colors.black : Colors.grey.shade500,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  backgroundColor: _selectedFinalMethod != null
+                      ? NesoColors.primary
+                      : Colors.grey.shade800,
+                  foregroundColor: _selectedFinalMethod != null
+                      ? Colors.black
+                      : Colors.grey.shade500,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
                 onPressed: _selectedFinalMethod != null
                     ? () {
@@ -190,13 +211,16 @@ class _WalletCheckoutScreenState extends State<WalletCheckoutScreen> {
                             builder: (context) => WalletPaymentDetailsScreen(
                               amountUSD: widget.amountUSD,
                               amountVES: widget.amountVES,
-                              paymentMethodData: Map<String, dynamic>.from(_selectedFinalMethod),
+                              paymentMethodData: Map<String, dynamic>.from(
+                                  _selectedFinalMethod),
                             ),
                           ),
                         );
                       }
                     : null,
-                child: const Text('Continuar con el Pago', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                child: const Text('Continuar con el Pago',
+                    style:
+                        TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
               ),
             ),
           ],
@@ -212,14 +236,16 @@ class _WalletCheckoutScreenState extends State<WalletCheckoutScreen> {
     required List subOptions,
   }) {
     bool isExpanded = _expandedCategory == categoryKey;
-    bool containsSelected = subOptions.any((opt) => _selectedFinalMethod?['title'] == opt['title']);
+    bool containsSelected =
+        subOptions.any((opt) => _selectedFinalMethod?['title'] == opt['title']);
 
     return Container(
       decoration: BoxDecoration(
         color: NesoColors.surface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: containsSelected ? NesoColors.primary : const Color(0xFF2A2A2A),
+          color:
+              containsSelected ? NesoColors.primary : const Color(0xFF2A2A2A),
           width: containsSelected ? 1.5 : 1,
         ),
       ),
@@ -231,10 +257,19 @@ class _WalletCheckoutScreenState extends State<WalletCheckoutScreen> {
                 _expandedCategory = isExpanded ? null : categoryKey;
               });
             },
-            leading: Icon(icon, color: containsSelected ? NesoColors.primary : NesoColors.textMuted),
-            title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+            leading: Icon(icon,
+                color: containsSelected
+                    ? NesoColors.primary
+                    : NesoColors.textMuted),
+            title: Text(title,
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14)),
             trailing: Icon(
-              isExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+              isExpanded
+                  ? Icons.keyboard_arrow_up_rounded
+                  : Icons.keyboard_arrow_down_rounded,
               color: Colors.white,
             ),
           ),
@@ -244,7 +279,8 @@ class _WalletCheckoutScreenState extends State<WalletCheckoutScreen> {
               padding: const EdgeInsets.all(10.0),
               child: Column(
                 children: subOptions.map<Widget>((subOpt) {
-                  bool isSubSelected = _selectedFinalMethod?['title'] == subOpt['title'];
+                  bool isSubSelected =
+                      _selectedFinalMethod?['title'] == subOpt['title'];
                   return InkWell(
                     onTap: () {
                       setState(() {
@@ -254,12 +290,17 @@ class _WalletCheckoutScreenState extends State<WalletCheckoutScreen> {
                     borderRadius: BorderRadius.circular(10),
                     child: Container(
                       margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
                       decoration: BoxDecoration(
-                        color: isSubSelected ? NesoColors.primary.withOpacity(0.2) : const Color(0xFF1E1E1E),
+                        color: isSubSelected
+                            ? NesoColors.primary.withValues(alpha: 0.2)
+                            : const Color(0xFF1E1E1E),
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: isSubSelected ? NesoColors.primary : Colors.transparent,
+                          color: isSubSelected
+                              ? NesoColors.primary
+                              : Colors.transparent,
                           width: 1.2,
                         ),
                       ),
@@ -275,7 +316,8 @@ class _WalletCheckoutScreenState extends State<WalletCheckoutScreen> {
                             ),
                           ),
                           if (isSubSelected)
-                            const Icon(Icons.check_circle_rounded, color: NesoColors.primary, size: 20),
+                            const Icon(Icons.check_circle_rounded,
+                                color: NesoColors.primary, size: 20),
                         ],
                       ),
                     ),
@@ -303,7 +345,9 @@ class _WalletCheckoutScreenState extends State<WalletCheckoutScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: isSelected ? NesoColors.primary.withOpacity(0.15) : NesoColors.surface,
+          color: isSelected
+              ? NesoColors.primary.withValues(alpha: 0.15)
+              : NesoColors.surface,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isSelected ? NesoColors.primary : const Color(0xFF2A2A2A),
@@ -322,7 +366,8 @@ class _WalletCheckoutScreenState extends State<WalletCheckoutScreen> {
               ),
             ),
             if (isSelected)
-              const Icon(Icons.check_circle_rounded, color: NesoColors.primary, size: 22),
+              const Icon(Icons.check_circle_rounded,
+                  color: NesoColors.primary, size: 22),
           ],
         ),
       ),
