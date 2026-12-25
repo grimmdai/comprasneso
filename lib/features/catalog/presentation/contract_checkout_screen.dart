@@ -122,6 +122,14 @@ class _ContractCheckoutScreenState extends State<ContractCheckoutScreen> {
       methodMap['paypalCaptureId'] = result.captureId;
       methodMap['reference'] = result.orderId;
       methodMap['autoVerified'] = true;
+
+      Navigator.pop(context, {
+        'status': 'completed',
+        'paymentMethodData': methodMap,
+        'amountUSD': displayUsd,
+        'amountVES': displayVes,
+      });
+      return;
     }
 
     if (!mounted) return;

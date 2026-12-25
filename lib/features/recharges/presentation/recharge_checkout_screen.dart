@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
+import 'package:comprasneso/core/services/neso_paypal_service.dart';
 import 'package:comprasneso/core/utils/payment_discount_helper.dart';
+import 'package:comprasneso/features/payments/paypal_checkout_flow_screen.dart';
 import '../../wallet/data/bcv_rate_service.dart';
 import 'game_payment_details_screen.dart';
 import 'widgets/checkout_order_summary_card.dart';
@@ -38,6 +40,70 @@ class _RechargeCheckoutScreenState extends State<RechargeCheckoutScreen> {
       baseAmountUSD: widget.amountUSD,
       method: _selectedMethod,
       installments: 0,
+    );
+  }
+
+  Future<void> _handleContinue({
+    required bool hasEnoughBalance,
+    required double amountVES,
+    required double bcvRate,
+  }) async {
+    if (_selectedMethod == null) return;
+
+    if (_isWalletSelected && !hasEnoughBalance) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Saldo insuficiente en tu wallet para este paquete.',
+          ),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
+    final methodMap = Map<String, dynamic>.from(_selectedMethod!);
+
+    if (methodMap['provider'] == 'paypal_checkout') {
+      final result = await Navigator.push<PayPalCaptureResult>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PayPalCheckoutFlowScreen(
+            amountUSD: _effectiveUsdAmount,
+            flowType: 'recharge',
+            description: '${widget.serviceName} - ${widget.packageTitle}',
+          ),
+        ),
+      );
+      if (!mounted || result == null || !result.verified) return;
+
+      methodMap['paypalOrderId'] = result.orderId;
+      methodMap['paypalCaptureId'] = result.captureId;
+      methodMap['reference'] = result.orderId;
+      methodMap['autoVerified'] = true;
+
+      Navigator.pop(context, {
+        'status': 'completed',
+        'paymentMethodData': methodMap,
+        'amountUSD': _effectiveUsdAmount,
+        'amountVES': amountVES,
+      });
+      return;
+    }
+
+    if (!mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => GamePaymentDetailsScreen(
+          serviceName: widget.serviceName,
+          packageTitle: widget.packageTitle,
+          amountUSD: _effectiveUsdAmount,
+          amountVES: amountVES,
+          bcvRate: bcvRate,
+          paymentMethodData: methodMap,
+        ),
+      ),
     );
   }
 
@@ -145,38 +211,11 @@ class _RechargeCheckoutScreenState extends State<RechargeCheckoutScreen> {
                               ),
                               onPressed: _selectedMethod == null
                                   ? null
-                                  : () {
-                                      if (_isWalletSelected &&
-                                          !hasEnoughBalance) {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                              'Saldo insuficiente en tu wallet para este paquete.',
-                                            ),
-                                            backgroundColor: Colors.redAccent,
-                                          ),
-                                        );
-                                        return;
-                                      }
-
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) =>
-                                              GamePaymentDetailsScreen(
-                                            serviceName: widget.serviceName,
-                                            packageTitle: widget.packageTitle,
-                                            amountUSD: _effectiveUsdAmount,
-                                            amountVES: amountVES,
-                                            bcvRate: bcvRate,
-                                            paymentMethodData:
-                                                Map<String, dynamic>.from(
-                                                    _selectedMethod!),
-                                          ),
-                                        ),
-                                      );
-                                    },
+                                  : () => _handleContinue(
+                                        hasEnoughBalance: hasEnoughBalance,
+                                        amountVES: amountVES,
+                                        bcvRate: bcvRate,
+                                      ),
                               child: const Text(
                                 'Continuar',
                                 style: TextStyle(

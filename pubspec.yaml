@@ -20,6 +20,7 @@ dependencies:
   firebase_storage: ^12.3.0
   image_picker: ^1.1.2
   http: ^1.6.0
+  webview_flutter: ^4.10.0
   path_provider: ^2.1.5
   open_filex: ^4.5.0
   package_info_plus: ^10.2.2
@@ -44,7 +45,7 @@ dev_dependencies:
   flutter_launcher_icons: ^0.13.1
 
 flutter_launcher_icons:
-  image_path: "assets/icon/app_icon.png" # Ruta donde guardaste tu imagen
+  image_path: "assets/icon/app_icon.png"
   android: true
   ios: true
   image_path_android: "assets/icon/app_icon.png"

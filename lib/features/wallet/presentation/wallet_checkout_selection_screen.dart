@@ -103,6 +103,14 @@ class _WalletCheckoutSelectionScreenState
       methodMap['paypalCaptureId'] = result.captureId;
       methodMap['reference'] = result.orderId;
       methodMap['autoVerified'] = true;
+
+      Navigator.pop(context, {
+        'status': 'completed',
+        'paymentMethodData': methodMap,
+        'amountUSD': widget.amountUSD,
+        'amountVES': widget.amountVES,
+      });
+      return;
     }
 
     if (!mounted) return;
@@ -230,7 +238,7 @@ class _WalletCheckoutSelectionScreenState
                       ),
                       child: Row(
                         children: [
-                          Icon(method['icon'],
+                          Icon(method['icon'] as IconData,
                               color: isSelected
                                   ? NesoColors.primary
                                   : NesoColors.textMuted,
@@ -240,13 +248,13 @@ class _WalletCheckoutSelectionScreenState
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(method['title'],
+                                Text(method['title'].toString(),
                                     style: const TextStyle(
                                         color: Colors.white,
                                         fontWeight: FontWeight.bold,
                                         fontSize: 14)),
                                 const SizedBox(height: 2),
-                                Text(method['type'],
+                                Text(method['type'].toString(),
                                     style: const TextStyle(
                                         color: NesoColors.textMuted,
                                         fontSize: 11)),

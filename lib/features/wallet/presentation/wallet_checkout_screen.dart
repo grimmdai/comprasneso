@@ -46,6 +46,14 @@ class _WalletCheckoutScreenState extends State<WalletCheckoutScreen> {
       methodMap['paypalCaptureId'] = result.captureId;
       methodMap['reference'] = result.orderId;
       methodMap['autoVerified'] = true;
+
+      Navigator.pop(context, {
+        'status': 'completed',
+        'paymentMethodData': methodMap,
+        'amountUSD': widget.amountUSD,
+        'amountVES': widget.amountVES,
+      });
+      return;
     }
 
     if (!mounted) return;
