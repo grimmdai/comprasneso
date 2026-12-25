@@ -28,6 +28,7 @@ class _PayPalCheckoutFlowScreenState extends State<PayPalCheckoutFlowScreen> {
 
   bool _isCreating = false;
   bool _isCapturing = false;
+  bool _hasOpenedCheckout = false;
   String? _statusMessage;
   PayPalCreatedOrder? _createdOrder;
 
@@ -57,12 +58,18 @@ class _PayPalCheckoutFlowScreenState extends State<PayPalCheckoutFlowScreen> {
       final approveUrl = created.approveUrl;
       if (approveUrl != null && approveUrl.isNotEmpty) {
         final uri = Uri.parse(approveUrl);
-        final launched =
-            await launchUrl(uri, mode: LaunchMode.externalApplication);
+        // Abre dentro de la app (Custom Tabs / SFSafariViewController)
+        // en lugar de saltar a Chrome externo.
+        final launched = await launchUrl(
+          uri,
+          mode: LaunchMode.inAppBrowserView,
+        );
+        _hasOpenedCheckout = launched;
+
         if (!launched && mounted) {
           setState(() {
             _statusMessage =
-                'No se pudo abrir PayPal automáticamente. Orden: ${created.orderId}';
+                'No se pudo abrir PayPal dentro de la app. Orden: ${created.orderId}';
           });
         }
       }
@@ -70,7 +77,7 @@ class _PayPalCheckoutFlowScreenState extends State<PayPalCheckoutFlowScreen> {
       if (mounted) {
         setState(() {
           _statusMessage =
-              'Orden creada (${created.orderId}). Completa el pago en PayPal y luego pulsa "Verificar y Capturar Pago".';
+              'Completa el pago en la ventana de PayPal. Si saliste sin aprobar, PayPal rechazará la captura (422).';
         });
       }
     } catch (e) {
@@ -89,7 +96,9 @@ class _PayPalCheckoutFlowScreenState extends State<PayPalCheckoutFlowScreen> {
   Future<void> _verifyAndCapture() async {
     final orderId = _orderIdController.text.trim();
     if (orderId.isEmpty) {
-      setState(() => _statusMessage = 'Ingresa o mantén el Order ID de PayPal.');
+      setState(() {
+        _statusMessage = 'Primero crea una orden con "Abrir PayPal / Tarjeta".';
+      });
       return;
     }
 
@@ -111,11 +120,19 @@ class _PayPalCheckoutFlowScreenState extends State<PayPalCheckoutFlowScreen> {
       } else {
         setState(() {
           _statusMessage =
-              'Pago aún no completado (estado: ${result.status}).';
+              'El pago aún no está aprobado en PayPal (estado: ${result.status}).';
         });
       }
     } catch (e) {
-      if (mounted) {
+      final errorText = e.toString();
+      if (!mounted) return;
+
+      if (errorText.contains('HTTP 422')) {
+        setState(() {
+          _statusMessage =
+              'PayPal aún no ha aprobado esta orden (422). Inicia sesión o completa el pago en la ventana de PayPal antes de verificar.';
+        });
+      } else {
         setState(() {
           _statusMessage = 'Error al verificar captura: $e';
         });
@@ -130,6 +147,7 @@ class _PayPalCheckoutFlowScreenState extends State<PayPalCheckoutFlowScreen> {
   @override
   Widget build(BuildContext context) {
     final envLabel = NesoPaymentConfig.isSandbox ? 'SANDBOX' : 'LIVE';
+    final hasOrderId = _orderIdController.text.trim().isNotEmpty;
 
     return Scaffold(
       backgroundColor: NesoColors.background,
@@ -232,6 +250,7 @@ class _PayPalCheckoutFlowScreenState extends State<PayPalCheckoutFlowScreen> {
             const SizedBox(height: 8),
             TextField(
               controller: _orderIdController,
+              readOnly: true,
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
                 hintText: 'Se completa automáticamente al crear la orden',
@@ -256,7 +275,9 @@ class _PayPalCheckoutFlowScreenState extends State<PayPalCheckoutFlowScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                onPressed: (_isCapturing || _createdOrder == null && _orderIdController.text.trim().isEmpty)
+                onPressed: (_isCapturing ||
+                        !hasOrderId ||
+                        (!_hasOpenedCheckout && _createdOrder == null))
                     ? null
                     : _verifyAndCapture,
                 child: _isCapturing
