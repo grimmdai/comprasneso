@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:comprasneso/core/config/neso_payment_config.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
+import 'package:comprasneso/core/services/neso_paypal_service.dart';
+import 'package:comprasneso/features/payments/paypal_checkout_flow_screen.dart';
 import 'wallet_payment_details_screen.dart';
 
 class WalletCheckoutSelectionScreen extends StatefulWidget {
@@ -79,6 +81,42 @@ class _WalletCheckoutSelectionScreenState
   ];
 
   Map<String, dynamic>? _selectedMethod;
+
+  Future<void> _handleContinuePressed() async {
+    if (_selectedMethod == null) return;
+    final methodMap = Map<String, dynamic>.from(_selectedMethod!);
+
+    if (methodMap['provider'] == 'paypal_checkout') {
+      final result = await Navigator.push<PayPalCaptureResult>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PayPalCheckoutFlowScreen(
+            amountUSD: widget.amountUSD,
+            flowType: 'wallet_topup',
+            description: 'Recarga Wallet NESO',
+          ),
+        ),
+      );
+      if (!mounted || result == null || !result.verified) return;
+
+      methodMap['paypalOrderId'] = result.orderId;
+      methodMap['paypalCaptureId'] = result.captureId;
+      methodMap['reference'] = result.orderId;
+      methodMap['autoVerified'] = true;
+    }
+
+    if (!mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => WalletPaymentDetailsScreen(
+          amountUSD: widget.amountUSD,
+          amountVES: widget.amountVES,
+          paymentMethodData: methodMap,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -240,20 +278,7 @@ class _WalletCheckoutSelectionScreenState
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12)),
                 ),
-                onPressed: _selectedMethod != null
-                    ? () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => WalletPaymentDetailsScreen(
-                              amountUSD: widget.amountUSD,
-                              amountVES: widget.amountVES,
-                              paymentMethodData: _selectedMethod!,
-                            ),
-                          ),
-                        );
-                      }
-                    : null,
+                onPressed: _selectedMethod != null ? _handleContinuePressed : null,
                 child: const Text('Continuar con el Pago',
                     style:
                         TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),

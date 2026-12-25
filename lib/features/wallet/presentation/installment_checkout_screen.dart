@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:comprasneso/core/config/neso_payment_config.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
+import 'package:comprasneso/core/services/neso_paypal_service.dart';
 import 'package:comprasneso/core/utils/payment_discount_helper.dart';
+import 'package:comprasneso/features/payments/paypal_checkout_flow_screen.dart';
 import 'installment_payment_details_screen.dart';
 
 class InstallmentCheckoutScreen extends StatefulWidget {
@@ -35,6 +37,45 @@ class _InstallmentCheckoutScreenState extends State<InstallmentCheckoutScreen> {
     final rate =
         PaymentDiscountHelper.discountRateForMethod(_selectedFinalMethod);
     return widget.baseAmountUSD * (1.0 - rate);
+  }
+
+  Future<void> _handleContinuePressed() async {
+    if (_selectedFinalMethod == null) return;
+    final methodMap = Map<String, dynamic>.from(_selectedFinalMethod!);
+
+    if (methodMap['provider'] == 'paypal_checkout') {
+      final result = await Navigator.push<PayPalCaptureResult>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PayPalCheckoutFlowScreen(
+            amountUSD: _effectiveAmountUSD,
+            flowType: 'installment',
+            description: 'Cuotas: ${widget.modeLabel}',
+            referenceId: 'installments_${widget.pendingInstallments.length}',
+          ),
+        ),
+      );
+      if (!mounted || result == null || !result.verified) return;
+
+      methodMap['paypalOrderId'] = result.orderId;
+      methodMap['paypalCaptureId'] = result.captureId;
+      methodMap['reference'] = result.orderId;
+      methodMap['autoVerified'] = true;
+    }
+
+    if (!mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => InstallmentPaymentDetailsScreen(
+          pendingInstallments: widget.pendingInstallments,
+          installmentsCountToPay: widget.installmentsCountToPay,
+          amountUSD: _effectiveAmountUSD,
+          amountVES: widget.amountVES,
+          paymentMethodData: methodMap,
+        ),
+      ),
+    );
   }
 
   @override
@@ -267,24 +308,8 @@ class _InstallmentCheckoutScreenState extends State<InstallmentCheckoutScreen> {
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12)),
                 ),
-                onPressed: _selectedFinalMethod != null
-                    ? () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => InstallmentPaymentDetailsScreen(
-                              pendingInstallments: widget.pendingInstallments,
-                              installmentsCountToPay:
-                                  widget.installmentsCountToPay,
-                              amountUSD: _effectiveAmountUSD,
-                              amountVES: widget.amountVES,
-                              paymentMethodData:
-                                  Map.from(_selectedFinalMethod!),
-                            ),
-                          ),
-                        );
-                      }
-                    : null,
+                onPressed:
+                    _selectedFinalMethod != null ? _handleContinuePressed : null,
                 child: const Text('Continuar con el Pago',
                     style:
                         TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),

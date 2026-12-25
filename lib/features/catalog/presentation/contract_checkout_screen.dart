@@ -5,8 +5,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:comprasneso/core/config/neso_payment_config.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
 import 'package:comprasneso/core/models/product_model.dart';
+import 'package:comprasneso/core/services/neso_paypal_service.dart';
 import 'package:comprasneso/core/utils/payment_discount_helper.dart';
 import 'package:comprasneso/core/utils/product_title_formatter.dart';
+import 'package:comprasneso/features/payments/paypal_checkout_flow_screen.dart';
 import 'package:comprasneso/features/wallet/data/bcv_rate_service.dart';
 import 'contract_payment_details_screen.dart';
 
@@ -78,6 +80,67 @@ class _ContractCheckoutScreenState extends State<ContractCheckoutScreen> {
       method: _selectedFinalMethod,
       installments: widget.installments,
       fullProductPriceUSD: widget.product.priceUSD,
+    );
+  }
+
+  Future<void> _handleContinue({
+    required bool hasEnoughBalance,
+    required double displayUsd,
+    required double displayVes,
+  }) async {
+    if (_selectedFinalMethod == null) return;
+
+    if (_isWalletSelected && !hasEnoughBalance) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Saldo insuficiente en tu wallet para este pago.',
+          ),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
+    final methodMap = Map<String, dynamic>.from(_selectedFinalMethod!);
+
+    if (methodMap['provider'] == 'paypal_checkout') {
+      final result = await Navigator.push<PayPalCaptureResult>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PayPalCheckoutFlowScreen(
+            amountUSD: displayUsd,
+            flowType: 'contract',
+            description: 'Contrato: ${widget.product.name}',
+            referenceId: widget.product.id,
+          ),
+        ),
+      );
+      if (!mounted || result == null || !result.verified) return;
+
+      methodMap['paypalOrderId'] = result.orderId;
+      methodMap['paypalCaptureId'] = result.captureId;
+      methodMap['reference'] = result.orderId;
+      methodMap['autoVerified'] = true;
+    }
+
+    if (!mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ContractPaymentDetailsScreen(
+          product: widget.product,
+          variantLabel: widget.variantLabel,
+          installments: widget.installments,
+          installmentAmount: _effectiveInstallmentAmountUSD,
+          paymentFrequency: widget.paymentFrequency,
+          amountUSD: displayUsd,
+          amountVES: displayVes,
+          bcvRate: _activeBcvRate,
+          paymentMethodData: methodMap,
+          signatureStrokes: widget.signatureStrokes,
+        ),
+      ),
     );
   }
 
@@ -421,44 +484,11 @@ class _ContractCheckoutScreenState extends State<ContractCheckoutScreen> {
                           ),
                           onPressed: _selectedFinalMethod == null
                               ? null
-                              : () {
-                                  if (_isWalletSelected && !hasEnoughBalance) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Saldo insuficiente en tu wallet para este pago.',
-                                        ),
-                                        backgroundColor: Colors.redAccent,
-                                      ),
-                                    );
-                                    return;
-                                  }
-
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          ContractPaymentDetailsScreen(
-                                        product: widget.product,
-                                        variantLabel: widget.variantLabel,
-                                        installments: widget.installments,
-                                        installmentAmount:
-                                            _effectiveInstallmentAmountUSD,
-                                        paymentFrequency:
-                                            widget.paymentFrequency,
-                                        amountUSD: displayUsd,
-                                        amountVES: displayVes,
-                                        bcvRate: _activeBcvRate,
-                                        paymentMethodData:
-                                            Map<String, dynamic>.from(
-                                          _selectedFinalMethod!,
-                                        ),
-                                        signatureStrokes:
-                                            widget.signatureStrokes,
-                                      ),
-                                    ),
-                                  );
-                                },
+                              : () => _handleContinue(
+                                    hasEnoughBalance: hasEnoughBalance,
+                                    displayUsd: displayUsd,
+                                    displayVes: displayVes,
+                                  ),
                           child: const Text(
                             'Continuar con el Pago',
                             style: TextStyle(
