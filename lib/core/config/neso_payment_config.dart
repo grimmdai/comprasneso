@@ -11,10 +11,10 @@ class NesoPaymentConfig {
       ? 'AT8PMwCaWjEFwmplhVLcrchZCD3YOo_gIw1IDz5_viBwTwGAg5rXFVQsx8g3k0ivWY6V3wxq8vrXVc_y'
       : 'REEMPLAZAR_POR_CLIENT_ID_LIVE';
 
-  /// Reemplaza por la URL real de tu Web Service en Render (sin barra final).
+  /// URL real de tu Web Service en Render (sin barra final).
   static const String backendBaseUrl = isSandbox
-      ? 'https://neso-paypal-backend.onrender.com/paypal'
-      : 'https://neso-paypal-backend-live.onrender.com/paypal';
+      ? 'https://compras-neso-paypal-backend.onrender.com/paypal'
+      : 'https://compras-neso-paypal-backend.onrender.com/paypal';
 
   static String get createOrderEndpoint => '$backendBaseUrl/create-order';
   static String get captureOrderEndpoint => '$backendBaseUrl/capture-order';
