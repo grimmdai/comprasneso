@@ -31,6 +31,16 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Cache Gradle caches and wrapper
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
       - name: Install dependencies
         run: flutter pub get
 
@@ -47,7 +57,19 @@ jobs:
           EOF
 
       - name: Build signed APK
-        run: flutter build apk --release
+        shell: bash
+        run: |
+          set -e
+          for attempt in 1 2 3; do
+            echo "Intento $attempt de flutter build apk --release..."
+            if flutter build apk --release; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((attempt * 25))
+            fi
+          done
+          exit 1
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
