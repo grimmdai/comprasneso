@@ -7,7 +7,7 @@ class NesoVerifiedPaymentRecorder {
 
   static final FirebaseFirestore _db = FirebaseFirestore.instance;
 
-  static Future> recordWalletTopup({
+  static Future<Map<String, dynamic>> recordWalletTopup({
     required PayPalCaptureResult capture,
     required double amountUSD,
     required double amountVES,
@@ -89,7 +89,7 @@ class NesoVerifiedPaymentRecorder {
     };
   }
 
-  static Future> recordRecharge({
+  static Future<Map<String, dynamic>> recordRecharge({
     required PayPalCaptureResult capture,
     required String serviceName,
     required String packageTitle,
@@ -160,7 +160,7 @@ class NesoVerifiedPaymentRecorder {
     };
   }
 
-  static Future> recordInstallmentPayment({
+  static Future<Map<String, dynamic>> recordInstallmentPayment({
     required PayPalCaptureResult capture,
     required List<dynamic> pendingInstallments,
     required String modeLabel,
@@ -233,7 +233,7 @@ class NesoVerifiedPaymentRecorder {
     };
   }
 
-  static Future> recordContractPayment({
+  static Future<Map<String, dynamic>> recordContractPayment({
     required PayPalCaptureResult capture,
     required String productId,
     required String productName,
