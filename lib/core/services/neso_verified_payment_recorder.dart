@@ -314,6 +314,8 @@ class NesoVerifiedPaymentRecorder {
 
   static String _safeDocId(String raw) {
     final cleaned = raw.trim().replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-    return cleaned.isEmpty ? 'order_${DateTime.now().millisecondsSinceEpoch}' : cleaned;
+    return cleaned.isEmpty
+        ? 'order_${DateTime.now().millisecondsSinceEpoch}'
+        : cleaned;
   }
 }
