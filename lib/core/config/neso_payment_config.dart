@@ -1,15 +1,14 @@
 class NesoPaymentConfig {
   NesoPaymentConfig._();
 
-  /// Cambia a false cuando tengas el servicio en Render con PAYPAL_ENV=live.
-  static const bool isSandbox = true;
+  static const bool isSandbox = false;
 
   static const String merchantDisplayName = 'Compras NESO';
 
   /// Client ID público de PayPal (nunca pongas el Secret aquí).
   static const String paypalClientId = isSandbox
       ? 'AT8PMwCaWjEFwmplhVLcrchZCD3YOo_gIw1IDz5_viBwTwGAg5rXFVQsx8g3k0ivWY6V3wxq8vrXVc_y'
-      : 'REEMPLAZAR_POR_CLIENT_ID_LIVE';
+      : 'BAALAjpZnduQSJ1tyKNztkCZAxF-DOwQ6mO64B8xc5aDhrbp1tDNuEuiN54GUHOxLSdPQ7IXbipsbmLVmI';
 
   /// URL real de tu Web Service en Render (sin barra final).
   static const String backendBaseUrl = isSandbox
