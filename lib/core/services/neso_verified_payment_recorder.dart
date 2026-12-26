@@ -7,7 +7,7 @@ class NesoVerifiedPaymentRecorder {
 
   static final FirebaseFirestore _db = FirebaseFirestore.instance;
 
-  static Future<Map<String, dynamic>> recordWalletTopup({
+  static Future> recordWalletTopup({
     required PayPalCaptureResult capture,
     required double amountUSD,
     required double amountVES,
@@ -21,6 +21,7 @@ class NesoVerifiedPaymentRecorder {
     final orderKey = _safeDocId(capture.orderId);
     final userRef = _db.collection('users').doc(user.uid);
     final topupRef = userRef.collection('wallet_topups').doc(orderKey);
+    final txRef = userRef.collection('transactions').doc(orderKey);
     final ledgerRef = _db.collection('paypal_payments').doc(orderKey);
 
     await _db.runTransaction((tx) async {
@@ -63,6 +64,30 @@ class NesoVerifiedPaymentRecorder {
       );
 
       tx.set(
+        txRef,
+        {
+          'txId': orderKey,
+          'uid': user.uid,
+          'type': 'Recarga Wallet (PayPal)',
+          'description': 'Recarga de saldo en Wallet - PayPal',
+          'amount': creditedAmount,
+          'amountVES': amountVES,
+          'bcvRate': bcvRate,
+          'paymentMethod': 'PayPal / Tarjeta (USD)',
+          'source': 'external',
+          'isWalletDebit': false,
+          'status': 'approved',
+          'autoVerified': true,
+          'reference': capture.orderId,
+          'paypalOrderId': capture.orderId,
+          'paypalCaptureId': capture.captureId,
+          'date': FieldValue.serverTimestamp(),
+          'createdAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+
+      tx.set(
         ledgerRef,
         {
           'uid': user.uid,
@@ -89,7 +114,7 @@ class NesoVerifiedPaymentRecorder {
     };
   }
 
-  static Future<Map<String, dynamic>> recordRecharge({
+  static Future> recordRecharge({
     required PayPalCaptureResult capture,
     required String serviceName,
     required String packageTitle,
@@ -103,7 +128,9 @@ class NesoVerifiedPaymentRecorder {
     }
 
     final orderKey = _safeDocId(capture.orderId);
+    final userRef = _db.collection('users').doc(user.uid);
     final orderRef = _db.collection('recharge_orders').doc(orderKey);
+    final txRef = userRef.collection('transactions').doc(orderKey);
     final ledgerRef = _db.collection('paypal_payments').doc(orderKey);
 
     await _db.runTransaction((tx) async {
@@ -112,6 +139,8 @@ class NesoVerifiedPaymentRecorder {
         return;
       }
 
+      final finalAmount = capture.amount ?? amountUSD;
+
       tx.set(
         orderRef,
         {
@@ -119,7 +148,7 @@ class NesoVerifiedPaymentRecorder {
           'flowType': 'recharge',
           'serviceName': serviceName,
           'packageTitle': packageTitle,
-          'amountUSD': capture.amount ?? amountUSD,
+          'amountUSD': finalAmount,
           'amountVES': amountVES,
           'bcvRate': bcvRate,
           'paymentMethod': 'PayPal / Tarjeta (USD)',
@@ -134,13 +163,37 @@ class NesoVerifiedPaymentRecorder {
       );
 
       tx.set(
+        txRef,
+        {
+          'txId': orderKey,
+          'uid': user.uid,
+          'type': 'Recarga Externa (PayPal)',
+          'description': '$serviceName - $packageTitle',
+          'amount': finalAmount,
+          'amountVES': amountVES,
+          'bcvRate': bcvRate,
+          'paymentMethod': 'PayPal / Tarjeta (USD)',
+          'source': 'external',
+          'isWalletDebit': false,
+          'status': 'approved',
+          'autoVerified': true,
+          'reference': capture.orderId,
+          'paypalOrderId': capture.orderId,
+          'paypalCaptureId': capture.captureId,
+          'date': FieldValue.serverTimestamp(),
+          'createdAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+
+      tx.set(
         ledgerRef,
         {
           'uid': user.uid,
           'flowType': 'recharge',
           'paypalOrderId': capture.orderId,
           'paypalCaptureId': capture.captureId,
-          'amountUSD': capture.amount ?? amountUSD,
+          'amountUSD': finalAmount,
           'currency': capture.currency ?? 'USD',
           'status': capture.status,
           'recorded': true,
@@ -160,7 +213,7 @@ class NesoVerifiedPaymentRecorder {
     };
   }
 
-  static Future<Map<String, dynamic>> recordInstallmentPayment({
+  static Future> recordInstallmentPayment({
     required PayPalCaptureResult capture,
     required List<dynamic> pendingInstallments,
     required String modeLabel,
@@ -175,7 +228,9 @@ class NesoVerifiedPaymentRecorder {
     }
 
     final orderKey = _safeDocId(capture.orderId);
+    final userRef = _db.collection('users').doc(user.uid);
     final paymentRef = _db.collection('installment_payments').doc(orderKey);
+    final txRef = userRef.collection('transactions').doc(orderKey);
     final ledgerRef = _db.collection('paypal_payments').doc(orderKey);
 
     await _db.runTransaction((tx) async {
@@ -183,6 +238,8 @@ class NesoVerifiedPaymentRecorder {
       if (existing.exists && existing.data()?['recorded'] == true) {
         return;
       }
+
+      final finalAmount = capture.amount ?? amountUSD;
 
       tx.set(
         paymentRef,
@@ -192,7 +249,7 @@ class NesoVerifiedPaymentRecorder {
           'modeLabel': modeLabel,
           'installmentsCountToPay': installmentsCountToPay,
           'pendingCountSnapshot': pendingInstallments.length,
-          'amountUSD': capture.amount ?? amountUSD,
+          'amountUSD': finalAmount,
           'amountVES': amountVES,
           'bcvRate': bcvRate,
           'paymentMethod': 'PayPal / Tarjeta (USD)',
@@ -207,13 +264,37 @@ class NesoVerifiedPaymentRecorder {
       );
 
       tx.set(
+        txRef,
+        {
+          'txId': orderKey,
+          'uid': user.uid,
+          'type': 'Abono de Cuotas (PayPal)',
+          'description': modeLabel,
+          'amount': finalAmount,
+          'amountVES': amountVES,
+          'bcvRate': bcvRate,
+          'paymentMethod': 'PayPal / Tarjeta (USD)',
+          'source': 'external',
+          'isWalletDebit': false,
+          'status': 'approved',
+          'autoVerified': true,
+          'reference': capture.orderId,
+          'paypalOrderId': capture.orderId,
+          'paypalCaptureId': capture.captureId,
+          'date': FieldValue.serverTimestamp(),
+          'createdAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+
+      tx.set(
         ledgerRef,
         {
           'uid': user.uid,
           'flowType': 'installment',
           'paypalOrderId': capture.orderId,
           'paypalCaptureId': capture.captureId,
-          'amountUSD': capture.amount ?? amountUSD,
+          'amountUSD': finalAmount,
           'currency': capture.currency ?? 'USD',
           'status': capture.status,
           'recorded': true,
@@ -233,7 +314,7 @@ class NesoVerifiedPaymentRecorder {
     };
   }
 
-  static Future<Map<String, dynamic>> recordContractPayment({
+  static Future> recordContractPayment({
     required PayPalCaptureResult capture,
     required String productId,
     required String productName,
@@ -251,7 +332,9 @@ class NesoVerifiedPaymentRecorder {
     }
 
     final orderKey = _safeDocId(capture.orderId);
+    final userRef = _db.collection('users').doc(user.uid);
     final contractRef = _db.collection('contract_payments').doc(orderKey);
+    final txRef = userRef.collection('transactions').doc(orderKey);
     final ledgerRef = _db.collection('paypal_payments').doc(orderKey);
 
     await _db.runTransaction((tx) async {
@@ -259,6 +342,8 @@ class NesoVerifiedPaymentRecorder {
       if (existing.exists && existing.data()?['recorded'] == true) {
         return;
       }
+
+      final finalAmount = capture.amount ?? amountUSD;
 
       tx.set(
         contractRef,
@@ -271,7 +356,7 @@ class NesoVerifiedPaymentRecorder {
           'installments': installments,
           'installmentAmount': installmentAmount,
           'paymentFrequency': paymentFrequency,
-          'amountUSD': capture.amount ?? amountUSD,
+          'amountUSD': finalAmount,
           'amountVES': amountVES,
           'bcvRate': bcvRate,
           'paymentMethod': 'PayPal / Tarjeta (USD)',
@@ -286,13 +371,38 @@ class NesoVerifiedPaymentRecorder {
       );
 
       tx.set(
+        txRef,
+        {
+          'txId': orderKey,
+          'uid': user.uid,
+          'type': 'Pago de Contrato (PayPal)',
+          'description':
+              variantLabel.isNotEmpty ? '$productName - $variantLabel' : productName,
+          'amount': finalAmount,
+          'amountVES': amountVES,
+          'bcvRate': bcvRate,
+          'paymentMethod': 'PayPal / Tarjeta (USD)',
+          'source': 'external',
+          'isWalletDebit': false,
+          'status': 'approved',
+          'autoVerified': true,
+          'reference': capture.orderId,
+          'paypalOrderId': capture.orderId,
+          'paypalCaptureId': capture.captureId,
+          'date': FieldValue.serverTimestamp(),
+          'createdAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+
+      tx.set(
         ledgerRef,
         {
           'uid': user.uid,
           'flowType': 'contract',
           'paypalOrderId': capture.orderId,
           'paypalCaptureId': capture.captureId,
-          'amountUSD': capture.amount ?? amountUSD,
+          'amountUSD': finalAmount,
           'currency': capture.currency ?? 'USD',
           'status': capture.status,
           'recorded': true,
