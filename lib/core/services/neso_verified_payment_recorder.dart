@@ -1,0 +1,319 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:comprasneso/core/services/neso_paypal_service.dart';
+
+class NesoVerifiedPaymentRecorder {
+  NesoVerifiedPaymentRecorder._();
+
+  static final FirebaseFirestore _db = FirebaseFirestore.instance;
+
+  static Future> recordWalletTopup({
+    required PayPalCaptureResult capture,
+    required double amountUSD,
+    required double amountVES,
+    required double bcvRate,
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw Exception('Debes iniciar sesión para acreditar tu wallet.');
+    }
+
+    final orderKey = _safeDocId(capture.orderId);
+    final userRef = _db.collection('users').doc(user.uid);
+    final topupRef = userRef.collection('wallet_topups').doc(orderKey);
+    final ledgerRef = _db.collection('paypal_payments').doc(orderKey);
+
+    await _db.runTransaction((tx) async {
+      final existingLedger = await tx.get(ledgerRef);
+      if (existingLedger.exists && existingLedger.data()?['credited'] == true) {
+        return;
+      }
+
+      final userSnap = await tx.get(userRef);
+      final currentBalance =
+          ((userSnap.data()?['balance'] ?? 0.0) as num).toDouble();
+      final creditedAmount = capture.amount ?? amountUSD;
+
+      tx.set(
+        userRef,
+        {
+          'balance': currentBalance + creditedAmount,
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+
+      tx.set(
+        topupRef,
+        {
+          'uid': user.uid,
+          'flowType': 'wallet_topup',
+          'amountUSD': creditedAmount,
+          'amountVES': amountVES,
+          'bcvRate': bcvRate,
+          'paymentMethod': 'PayPal / Tarjeta (USD)',
+          'status': 'approved',
+          'autoVerified': true,
+          'paypalOrderId': capture.orderId,
+          'paypalCaptureId': capture.captureId,
+          'reference': capture.orderId,
+          'createdAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+
+      tx.set(
+        ledgerRef,
+        {
+          'uid': user.uid,
+          'flowType': 'wallet_topup',
+          'paypalOrderId': capture.orderId,
+          'paypalCaptureId': capture.captureId,
+          'amountUSD': creditedAmount,
+          'currency': capture.currency ?? 'USD',
+          'status': capture.status,
+          'credited': true,
+          'createdAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+    });
+
+    return {
+      'status': 'approved',
+      'autoVerified': true,
+      'flowType': 'wallet_topup',
+      'paypalOrderId': capture.orderId,
+      'paypalCaptureId': capture.captureId,
+      'reference': capture.orderId,
+    };
+  }
+
+  static Future> recordRecharge({
+    required PayPalCaptureResult capture,
+    required String serviceName,
+    required String packageTitle,
+    required double amountUSD,
+    required double amountVES,
+    required double bcvRate,
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw Exception('Debes iniciar sesión para registrar la recarga.');
+    }
+
+    final orderKey = _safeDocId(capture.orderId);
+    final orderRef = _db.collection('recharge_orders').doc(orderKey);
+    final ledgerRef = _db.collection('paypal_payments').doc(orderKey);
+
+    await _db.runTransaction((tx) async {
+      final existing = await tx.get(ledgerRef);
+      if (existing.exists && existing.data()?['recorded'] == true) {
+        return;
+      }
+
+      tx.set(
+        orderRef,
+        {
+          'uid': user.uid,
+          'flowType': 'recharge',
+          'serviceName': serviceName,
+          'packageTitle': packageTitle,
+          'amountUSD': capture.amount ?? amountUSD,
+          'amountVES': amountVES,
+          'bcvRate': bcvRate,
+          'paymentMethod': 'PayPal / Tarjeta (USD)',
+          'status': 'approved',
+          'autoVerified': true,
+          'paypalOrderId': capture.orderId,
+          'paypalCaptureId': capture.captureId,
+          'reference': capture.orderId,
+          'createdAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+
+      tx.set(
+        ledgerRef,
+        {
+          'uid': user.uid,
+          'flowType': 'recharge',
+          'paypalOrderId': capture.orderId,
+          'paypalCaptureId': capture.captureId,
+          'amountUSD': capture.amount ?? amountUSD,
+          'currency': capture.currency ?? 'USD',
+          'status': capture.status,
+          'recorded': true,
+          'createdAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+    });
+
+    return {
+      'status': 'approved',
+      'autoVerified': true,
+      'flowType': 'recharge',
+      'paypalOrderId': capture.orderId,
+      'paypalCaptureId': capture.captureId,
+      'reference': capture.orderId,
+    };
+  }
+
+  static Future> recordInstallmentPayment({
+    required PayPalCaptureResult capture,
+    required List<dynamic> pendingInstallments,
+    required String modeLabel,
+    required int? installmentsCountToPay,
+    required double amountUSD,
+    required double amountVES,
+    required double bcvRate,
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw Exception('Debes iniciar sesión para registrar el pago de cuotas.');
+    }
+
+    final orderKey = _safeDocId(capture.orderId);
+    final paymentRef = _db.collection('installment_payments').doc(orderKey);
+    final ledgerRef = _db.collection('paypal_payments').doc(orderKey);
+
+    await _db.runTransaction((tx) async {
+      final existing = await tx.get(ledgerRef);
+      if (existing.exists && existing.data()?['recorded'] == true) {
+        return;
+      }
+
+      tx.set(
+        paymentRef,
+        {
+          'uid': user.uid,
+          'flowType': 'installment',
+          'modeLabel': modeLabel,
+          'installmentsCountToPay': installmentsCountToPay,
+          'pendingCountSnapshot': pendingInstallments.length,
+          'amountUSD': capture.amount ?? amountUSD,
+          'amountVES': amountVES,
+          'bcvRate': bcvRate,
+          'paymentMethod': 'PayPal / Tarjeta (USD)',
+          'status': 'approved',
+          'autoVerified': true,
+          'paypalOrderId': capture.orderId,
+          'paypalCaptureId': capture.captureId,
+          'reference': capture.orderId,
+          'createdAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+
+      tx.set(
+        ledgerRef,
+        {
+          'uid': user.uid,
+          'flowType': 'installment',
+          'paypalOrderId': capture.orderId,
+          'paypalCaptureId': capture.captureId,
+          'amountUSD': capture.amount ?? amountUSD,
+          'currency': capture.currency ?? 'USD',
+          'status': capture.status,
+          'recorded': true,
+          'createdAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+    });
+
+    return {
+      'status': 'approved',
+      'autoVerified': true,
+      'flowType': 'installment',
+      'paypalOrderId': capture.orderId,
+      'paypalCaptureId': capture.captureId,
+      'reference': capture.orderId,
+    };
+  }
+
+  static Future> recordContractPayment({
+    required PayPalCaptureResult capture,
+    required String productId,
+    required String productName,
+    required String variantLabel,
+    required int installments,
+    required double installmentAmount,
+    required String paymentFrequency,
+    required double amountUSD,
+    required double amountVES,
+    required double bcvRate,
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw Exception('Debes iniciar sesión para registrar el contrato.');
+    }
+
+    final orderKey = _safeDocId(capture.orderId);
+    final contractRef = _db.collection('contract_payments').doc(orderKey);
+    final ledgerRef = _db.collection('paypal_payments').doc(orderKey);
+
+    await _db.runTransaction((tx) async {
+      final existing = await tx.get(ledgerRef);
+      if (existing.exists && existing.data()?['recorded'] == true) {
+        return;
+      }
+
+      tx.set(
+        contractRef,
+        {
+          'uid': user.uid,
+          'flowType': 'contract',
+          'productId': productId,
+          'productName': productName,
+          'variantLabel': variantLabel,
+          'installments': installments,
+          'installmentAmount': installmentAmount,
+          'paymentFrequency': paymentFrequency,
+          'amountUSD': capture.amount ?? amountUSD,
+          'amountVES': amountVES,
+          'bcvRate': bcvRate,
+          'paymentMethod': 'PayPal / Tarjeta (USD)',
+          'status': 'approved',
+          'autoVerified': true,
+          'paypalOrderId': capture.orderId,
+          'paypalCaptureId': capture.captureId,
+          'reference': capture.orderId,
+          'createdAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+
+      tx.set(
+        ledgerRef,
+        {
+          'uid': user.uid,
+          'flowType': 'contract',
+          'paypalOrderId': capture.orderId,
+          'paypalCaptureId': capture.captureId,
+          'amountUSD': capture.amount ?? amountUSD,
+          'currency': capture.currency ?? 'USD',
+          'status': capture.status,
+          'recorded': true,
+          'createdAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+    });
+
+    return {
+      'status': 'approved',
+      'autoVerified': true,
+      'flowType': 'contract',
+      'paypalOrderId': capture.orderId,
+      'paypalCaptureId': capture.captureId,
+      'reference': capture.orderId,
+    };
+  }
+
+  static String _safeDocId(String raw) {
+    final cleaned = raw.trim().replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    return cleaned.isEmpty ? 'order_${DateTime.now().millisecondsSinceEpoch}' : cleaned;
+  }
+}

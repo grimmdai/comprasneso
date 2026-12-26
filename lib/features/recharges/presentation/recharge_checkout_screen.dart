@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
 import 'package:comprasneso/core/services/neso_paypal_service.dart';
+import 'package:comprasneso/core/services/neso_verified_payment_recorder.dart';
 import 'package:comprasneso/core/utils/payment_discount_helper.dart';
 import 'package:comprasneso/features/payments/paypal_checkout_flow_screen.dart';
 import '../../wallet/data/bcv_rate_service.dart';
@@ -29,6 +30,7 @@ class RechargeCheckoutScreen extends StatefulWidget {
 
 class _RechargeCheckoutScreenState extends State<RechargeCheckoutScreen> {
   Map<String, dynamic>? _selectedMethod;
+  bool _isSavingPayPal = false;
 
   bool get _isWalletSelected =>
       _selectedMethod?['isWallet'] == true ||
@@ -48,14 +50,12 @@ class _RechargeCheckoutScreenState extends State<RechargeCheckoutScreen> {
     required double amountVES,
     required double bcvRate,
   }) async {
-    if (_selectedMethod == null) return;
+    if (_selectedMethod == null || _isSavingPayPal) return;
 
     if (_isWalletSelected && !hasEnoughBalance) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Saldo insuficiente en tu wallet para este paquete.',
-          ),
+          content: Text('Saldo insuficiente en tu wallet para este paquete.'),
           backgroundColor: Colors.redAccent,
         ),
       );
@@ -77,17 +77,35 @@ class _RechargeCheckoutScreenState extends State<RechargeCheckoutScreen> {
       );
       if (!mounted || result == null || !result.verified) return;
 
-      methodMap['paypalOrderId'] = result.orderId;
-      methodMap['paypalCaptureId'] = result.captureId;
-      methodMap['reference'] = result.orderId;
-      methodMap['autoVerified'] = true;
-
-      Navigator.pop(context, {
-        'status': 'completed',
-        'paymentMethodData': methodMap,
-        'amountUSD': _effectiveUsdAmount,
-        'amountVES': amountVES,
-      });
+      setState(() => _isSavingPayPal = true);
+      try {
+        final saved = await NesoVerifiedPaymentRecorder.recordRecharge(
+          capture: result,
+          serviceName: widget.serviceName,
+          packageTitle: widget.packageTitle,
+          amountUSD: _effectiveUsdAmount,
+          amountVES: amountVES,
+          bcvRate: bcvRate,
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Recarga PayPal registrada (${result.orderId}).'),
+            backgroundColor: Colors.green.shade700,
+          ),
+        );
+        Navigator.pop(context, saved);
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Pago capturado pero falló guardar en Firestore: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      } finally {
+        if (mounted) setState(() => _isSavingPayPal = false);
+      }
       return;
     }
 
@@ -147,6 +165,7 @@ class _RechargeCheckoutScreenState extends State<RechargeCheckoutScreen> {
                   (userData['balance'] ?? 0.0).toDouble();
               final bool hasEnoughBalance = walletBalance >= _effectiveUsdAmount;
               final bool canContinue = _selectedMethod != null &&
+                  !_isSavingPayPal &&
                   (!_isWalletSelected || hasEnoughBalance);
 
               return Stack(
@@ -209,20 +228,29 @@ class _RechargeCheckoutScreenState extends State<RechargeCheckoutScreen> {
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                               ),
-                              onPressed: _selectedMethod == null
+                              onPressed: _selectedMethod == null || _isSavingPayPal
                                   ? null
                                   : () => _handleContinue(
                                         hasEnoughBalance: hasEnoughBalance,
                                         amountVES: amountVES,
                                         bcvRate: bcvRate,
                                       ),
-                              child: const Text(
-                                'Continuar',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
-                                ),
-                              ),
+                              child: _isSavingPayPal
+                                  ? const SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        color: Colors.black,
+                                        strokeWidth: 2.2,
+                                      ),
+                                    )
+                                  : const Text(
+                                      'Continuar',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 15,
+                                      ),
+                                    ),
                             ),
                           ),
                         ),

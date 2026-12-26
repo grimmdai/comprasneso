@@ -6,6 +6,7 @@ import 'package:comprasneso/core/config/neso_payment_config.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
 import 'package:comprasneso/core/models/product_model.dart';
 import 'package:comprasneso/core/services/neso_paypal_service.dart';
+import 'package:comprasneso/core/services/neso_verified_payment_recorder.dart';
 import 'package:comprasneso/core/utils/payment_discount_helper.dart';
 import 'package:comprasneso/core/utils/product_title_formatter.dart';
 import 'package:comprasneso/features/payments/paypal_checkout_flow_screen.dart';
@@ -44,6 +45,7 @@ class _ContractCheckoutScreenState extends State<ContractCheckoutScreen> {
   String? _expandedCategory;
   Map? _selectedFinalMethod;
   late double _activeBcvRate;
+  bool _isSavingPayPal = false;
 
   @override
   void initState() {
@@ -88,14 +90,12 @@ class _ContractCheckoutScreenState extends State<ContractCheckoutScreen> {
     required double displayUsd,
     required double displayVes,
   }) async {
-    if (_selectedFinalMethod == null) return;
+    if (_selectedFinalMethod == null || _isSavingPayPal) return;
 
     if (_isWalletSelected && !hasEnoughBalance) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Saldo insuficiente en tu wallet para este pago.',
-          ),
+          content: Text('Saldo insuficiente en tu wallet para este pago.'),
           backgroundColor: Colors.redAccent,
         ),
       );
@@ -118,17 +118,39 @@ class _ContractCheckoutScreenState extends State<ContractCheckoutScreen> {
       );
       if (!mounted || result == null || !result.verified) return;
 
-      methodMap['paypalOrderId'] = result.orderId;
-      methodMap['paypalCaptureId'] = result.captureId;
-      methodMap['reference'] = result.orderId;
-      methodMap['autoVerified'] = true;
-
-      Navigator.pop(context, {
-        'status': 'completed',
-        'paymentMethodData': methodMap,
-        'amountUSD': displayUsd,
-        'amountVES': displayVes,
-      });
+      setState(() => _isSavingPayPal = true);
+      try {
+        final saved = await NesoVerifiedPaymentRecorder.recordContractPayment(
+          capture: result,
+          productId: widget.product.id,
+          productName: widget.product.name,
+          variantLabel: widget.variantLabel,
+          installments: widget.installments,
+          installmentAmount: _effectiveInstallmentAmountUSD,
+          paymentFrequency: widget.paymentFrequency,
+          amountUSD: displayUsd,
+          amountVES: displayVes,
+          bcvRate: _activeBcvRate,
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Contrato PayPal registrado (${result.orderId}).'),
+            backgroundColor: Colors.green.shade700,
+          ),
+        );
+        Navigator.pop(context, saved);
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Pago capturado pero falló guardar en Firestore: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      } finally {
+        if (mounted) setState(() => _isSavingPayPal = false);
+      }
       return;
     }
 
@@ -209,6 +231,7 @@ class _ContractCheckoutScreenState extends State<ContractCheckoutScreen> {
           final double walletBalance = (userData['balance'] ?? 0.0).toDouble();
           final bool hasEnoughBalance = walletBalance >= displayUsd;
           final bool canContinue = _selectedFinalMethod != null &&
+              !_isSavingPayPal &&
               (!_isWalletSelected || hasEnoughBalance);
 
           return Stack(
@@ -415,7 +438,7 @@ class _ContractCheckoutScreenState extends State<ContractCheckoutScreen> {
                           'title': 'Transferencia - Bancamiga',
                           'type': 'Transferencia Bancaria',
                           'bank': 'Bancamiga',
-                          'holder': 'Daniel Eduardo Martínez Brito',
+                          'holder': 'Compras NESO',
                           'document': 'V-30707210',
                           'accountNumber': '01720902769028808666',
                           'logo': 'assets/images/bancamiga.png',
@@ -424,7 +447,7 @@ class _ContractCheckoutScreenState extends State<ContractCheckoutScreen> {
                           'title': 'Transferencia - BBVA Provincial',
                           'type': 'Transferencia Bancaria',
                           'bank': 'BBVA Provincial',
-                          'holder': 'Daniel Eduardo Martínez Brito',
+                          'holder': 'Compras NESO',
                           'document': 'V-30707210',
                           'accountNumber': '01080046330100381495',
                           'logo': 'assets/images/bbva.png',
@@ -484,26 +507,36 @@ class _ContractCheckoutScreenState extends State<ContractCheckoutScreen> {
                             backgroundColor: canContinue
                                 ? NesoColors.primary
                                 : Colors.grey.shade800,
-                            foregroundColor:
-                                canContinue ? Colors.black : Colors.grey.shade500,
+                            foregroundColor: canContinue
+                                ? Colors.black
+                                : Colors.grey.shade500,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          onPressed: _selectedFinalMethod == null
+                          onPressed: _selectedFinalMethod == null || _isSavingPayPal
                               ? null
                               : () => _handleContinue(
                                     hasEnoughBalance: hasEnoughBalance,
                                     displayUsd: displayUsd,
                                     displayVes: displayVes,
                                   ),
-                          child: const Text(
-                            'Continuar con el Pago',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
-                          ),
+                          child: _isSavingPayPal
+                              ? const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.black,
+                                    strokeWidth: 2.2,
+                                  ),
+                                )
+                              : const Text(
+                                  'Continuar con el Pago',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                  ),
+                                ),
                         ),
                       ),
                     ),

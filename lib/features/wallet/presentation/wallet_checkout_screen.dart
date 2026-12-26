@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:comprasneso/core/config/neso_payment_config.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
 import 'package:comprasneso/core/services/neso_paypal_service.dart';
+import 'package:comprasneso/core/services/neso_verified_payment_recorder.dart';
 import 'package:comprasneso/features/payments/paypal_checkout_flow_screen.dart';
 import 'wallet_payment_details_screen.dart';
 
@@ -24,9 +25,10 @@ class WalletCheckoutScreen extends StatefulWidget {
 class _WalletCheckoutScreenState extends State<WalletCheckoutScreen> {
   String? _expandedCategory;
   dynamic _selectedFinalMethod;
+  bool _isSavingPayPal = false;
 
   Future<void> _handleContinuePressed() async {
-    if (_selectedFinalMethod == null) return;
+    if (_selectedFinalMethod == null || _isSavingPayPal) return;
     final methodMap = Map<String, dynamic>.from(_selectedFinalMethod);
 
     if (methodMap['provider'] == 'paypal_checkout') {
@@ -42,17 +44,33 @@ class _WalletCheckoutScreenState extends State<WalletCheckoutScreen> {
       );
       if (!mounted || result == null || !result.verified) return;
 
-      methodMap['paypalOrderId'] = result.orderId;
-      methodMap['paypalCaptureId'] = result.captureId;
-      methodMap['reference'] = result.orderId;
-      methodMap['autoVerified'] = true;
-
-      Navigator.pop(context, {
-        'status': 'completed',
-        'paymentMethodData': methodMap,
-        'amountUSD': widget.amountUSD,
-        'amountVES': widget.amountVES,
-      });
+      setState(() => _isSavingPayPal = true);
+      try {
+        final saved = await NesoVerifiedPaymentRecorder.recordWalletTopup(
+          capture: result,
+          amountUSD: widget.amountUSD,
+          amountVES: widget.amountVES,
+          bcvRate: widget.bcvRate,
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Recarga PayPal acreditada (${result.orderId}).'),
+            backgroundColor: Colors.green.shade700,
+          ),
+        );
+        Navigator.pop(context, saved);
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Pago capturado pero falló guardar en Firestore: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      } finally {
+        if (mounted) setState(() => _isSavingPayPal = false);
+      }
       return;
     }
 
@@ -190,7 +208,7 @@ class _WalletCheckoutScreenState extends State<WalletCheckoutScreen> {
                         'title': 'Transferencia - Bancamiga',
                         'type': 'Transferencia Bancaria',
                         'bank': 'Bancamiga',
-                        'holder': 'Daniel Eduardo Martínez Brito',
+                        'holder': 'Compras NESO',
                         'document': 'V-30707210',
                         'accountNumber': '01720902769028808666',
                         'logo': 'assets/images/bancamiga.png',
@@ -199,7 +217,7 @@ class _WalletCheckoutScreenState extends State<WalletCheckoutScreen> {
                         'title': 'Transferencia - BBVA Provincial',
                         'type': 'Transferencia Bancaria',
                         'bank': 'BBVA Provincial',
-                        'holder': 'Daniel Eduardo Martínez Brito',
+                        'holder': 'Compras NESO',
                         'document': 'V-30707210',
                         'accountNumber': '01080046330100381495',
                         'logo': 'assets/images/bbva.png',
@@ -240,20 +258,30 @@ class _WalletCheckoutScreenState extends State<WalletCheckoutScreen> {
               height: 50,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _selectedFinalMethod != null
+                  backgroundColor: _selectedFinalMethod != null && !_isSavingPayPal
                       ? NesoColors.primary
                       : Colors.grey.shade800,
-                  foregroundColor: _selectedFinalMethod != null
+                  foregroundColor: _selectedFinalMethod != null && !_isSavingPayPal
                       ? Colors.black
                       : Colors.grey.shade500,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12)),
                 ),
-                onPressed:
-                    _selectedFinalMethod != null ? _handleContinuePressed : null,
-                child: const Text('Continuar con el Pago',
-                    style:
-                        TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                onPressed: _selectedFinalMethod != null && !_isSavingPayPal
+                    ? _handleContinuePressed
+                    : null,
+                child: _isSavingPayPal
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          color: Colors.black,
+                          strokeWidth: 2.2,
+                        ),
+                      )
+                    : const Text('Continuar con el Pago',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 15)),
               ),
             ),
           ],
