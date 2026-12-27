@@ -137,7 +137,7 @@ class _PayPalCheckoutFlowScreenState extends State<PayPalCheckoutFlowScreen> {
     final orderId = (overrideOrderId ?? _orderIdController.text).trim();
     if (orderId.isEmpty) {
       setState(() {
-        _statusMessage = 'Primero crea una orden con "Abrir PayPal / Tarjeta".';
+        _statusMessage = 'Primero crea una orden con "Abrir PayPal".';
       });
       return;
     }
@@ -180,7 +180,6 @@ class _PayPalCheckoutFlowScreenState extends State<PayPalCheckoutFlowScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final envLabel = NesoPaymentConfig.isSandbox ? 'SANDBOX' : 'LIVE';
     final hasOrderId = _orderIdController.text.trim().isNotEmpty;
 
     return PopScope(
@@ -195,9 +194,9 @@ class _PayPalCheckoutFlowScreenState extends State<PayPalCheckoutFlowScreen> {
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           elevation: 0,
-          title: Text(
-            'PayPal / Tarjeta ($envLabel)',
-            style: const TextStyle(
+          title: const Text(
+            'PayPal',
+            style: TextStyle(
               color: Colors.white,
               fontSize: 16,
               fontWeight: FontWeight.bold,
@@ -248,6 +247,14 @@ class _PayPalCheckoutFlowScreenState extends State<PayPalCheckoutFlowScreen> {
                             fontSize: 18,
                           ),
                         ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Puedes pagar con tu saldo PayPal o con tarjeta de débito/crédito usando PayPal como intermediario.',
+                          style: TextStyle(
+                            color: NesoColors.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -274,7 +281,7 @@ class _PayPalCheckoutFlowScreenState extends State<PayPalCheckoutFlowScreen> {
                               ),
                             )
                           : const Text(
-                              'Abrir PayPal / Tarjeta',
+                              'Abrir PayPal',
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 15,

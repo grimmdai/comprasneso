@@ -74,5 +74,6 @@ flutter:
     - assets/sprites/tail4_sprites/
     - assets/sprites/tail5_sprites/
     - assets/sprites/tail6_sprites/
+    - assets/icon/Compras_NESO_logo_black.png
 dependency_overrides:
   image: ">=4.3.0 <4.11.0"

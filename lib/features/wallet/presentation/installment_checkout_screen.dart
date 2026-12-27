@@ -3,7 +3,6 @@ import 'package:comprasneso/core/config/neso_payment_config.dart';
 import 'package:comprasneso/core/constants/app_colors.dart';
 import 'package:comprasneso/core/services/neso_paypal_service.dart';
 import 'package:comprasneso/core/services/neso_verified_payment_recorder.dart';
-import 'package:comprasneso/core/utils/payment_discount_helper.dart';
 import 'package:comprasneso/features/payments/paypal_checkout_flow_screen.dart';
 import 'installment_payment_details_screen.dart';
 
@@ -14,6 +13,7 @@ class InstallmentCheckoutScreen extends StatefulWidget {
   final double baseAmountUSD;
   final double amountVES;
   final double bcvRate;
+  final bool isUsdContract;
 
   const InstallmentCheckoutScreen({
     super.key,
@@ -23,6 +23,7 @@ class InstallmentCheckoutScreen extends StatefulWidget {
     required this.baseAmountUSD,
     required this.amountVES,
     required this.bcvRate,
+    this.isUsdContract = false,
   });
 
   @override
@@ -35,11 +36,8 @@ class _InstallmentCheckoutScreenState extends State<InstallmentCheckoutScreen> {
   Map? _selectedFinalMethod;
   bool _isSavingPayPal = false;
 
-  double get _effectiveAmountUSD {
-    final rate =
-        PaymentDiscountHelper.discountRateForMethod(_selectedFinalMethod);
-    return widget.baseAmountUSD * (1.0 - rate);
-  }
+  // Sin descuento acumulativo en cuotas: el descuento es único al crear el contrato.
+  double get _effectiveAmountUSD => widget.baseAmountUSD;
 
   Future<void> _handleContinuePressed() async {
     if (_selectedFinalMethod == null || _isSavingPayPal) return;
@@ -68,7 +66,7 @@ class _InstallmentCheckoutScreenState extends State<InstallmentCheckoutScreen> {
           modeLabel: widget.modeLabel,
           installmentsCountToPay: widget.installmentsCountToPay,
           amountUSD: _effectiveAmountUSD,
-          amountVES: widget.amountVES,
+          amountVES: widget.isUsdContract ? 0.0 : widget.amountVES,
           bcvRate: widget.bcvRate,
         );
         if (!mounted) return;
@@ -101,7 +99,7 @@ class _InstallmentCheckoutScreenState extends State<InstallmentCheckoutScreen> {
           pendingInstallments: widget.pendingInstallments,
           installmentsCountToPay: widget.installmentsCountToPay,
           amountUSD: _effectiveAmountUSD,
-          amountVES: widget.amountVES,
+          amountVES: widget.isUsdContract ? 0.0 : widget.amountVES,
           paymentMethodData: methodMap,
         ),
       ),
@@ -110,10 +108,8 @@ class _InstallmentCheckoutScreenState extends State<InstallmentCheckoutScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final discountRate =
-        PaymentDiscountHelper.discountRateForMethod(_selectedFinalMethod);
-    final hasDiscount = discountRate > 0;
     final displayUsd = _effectiveAmountUSD;
+    final showVes = !widget.isUsdContract && widget.bcvRate > 0;
 
     return Scaffold(
       backgroundColor: NesoColors.background,
@@ -170,36 +166,14 @@ class _InstallmentCheckoutScreenState extends State<InstallmentCheckoutScreen> {
                           style: TextStyle(color: NesoColors.textMuted)),
                       Text(
                         '\$${displayUsd.toStringAsFixed(2)} USD',
-                        style: TextStyle(
-                          color:
-                              hasDiscount ? Colors.greenAccent : Colors.white,
+                        style: const TextStyle(
+                          color: Colors.white,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                     ],
                   ),
-                  if (hasDiscount) ...[
-                    const SizedBox(height: 4),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Descuento ${(discountRate * 100).toStringAsFixed(0)}% aplicado:',
-                          style: const TextStyle(
-                              color: Colors.redAccent, fontSize: 12),
-                        ),
-                        Text(
-                          'Antes: \$${widget.baseAmountUSD.toStringAsFixed(2)}',
-                          style: const TextStyle(
-                            color: NesoColors.textMuted,
-                            fontSize: 12,
-                            decoration: TextDecoration.lineThrough,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                  if (widget.bcvRate > 0) ...[
+                  if (showVes) ...[
                     const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -246,58 +220,62 @@ class _InstallmentCheckoutScreenState extends State<InstallmentCheckoutScreen> {
             Expanded(
               child: ListView(
                 children: [
-                  _buildExpandableCategory(
-                    categoryKey: 'Pago Móvil',
-                    title: 'Pago Móvil',
-                    icon: Icons.phone_android_rounded,
-                    subOptions: [
-                      {
-                        'title': 'Pago Móvil - Bancamiga',
-                        'type': 'Pago Móvil',
-                        'bank': 'Bancamiga',
-                        'document': 'V-30707210',
-                        'phone': '04220578616',
-                        'logo': 'assets/images/bancamiga.png',
-                      },
-                      {
-                        'title': 'Pago Móvil - BBVA Provincial',
-                        'type': 'Pago Móvil',
-                        'bank': 'BBVA Provincial',
-                        'document': 'V-30707210',
-                        'phone': '04220578616',
-                        'logo': 'assets/images/bbva.png',
-                      },
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  _buildExpandableCategory(
-                    categoryKey: 'Transferencia Bancaria',
-                    title: 'Transferencia Bancaria',
-                    icon: Icons.account_balance_rounded,
-                    subOptions: [
-                      {
-                        'title': 'Transferencia - Bancamiga',
-                        'type': 'Transferencia Bancaria',
-                        'bank': 'Bancamiga',
-                        'holder': 'Compras NESO',
-                        'document': 'V-30707210',
-                        'accountNumber': '01720902769028808666',
-                        'logo': 'assets/images/bancamiga.png',
-                      },
-                      {
-                        'title': 'Transferencia - BBVA Provincial',
-                        'type': 'Transferencia Bancaria',
-                        'bank': 'BBVA Provincial',
-                        'holder': 'Compras NESO',
-                        'document': 'V-30707210',
-                        'accountNumber': '01080046330100381495',
-                        'logo': 'assets/images/bbva.png',
-                      },
-                    ],
-                  ),
-                  const SizedBox(height: 10),
+                  if (!widget.isUsdContract) ...[
+                    _buildExpandableCategory(
+                      categoryKey: 'Pago Móvil',
+                      title: 'Pago Móvil',
+                      icon: Icons.phone_android_rounded,
+                      subOptions: [
+                        {
+                          'title': 'Pago Móvil - Bancamiga',
+                          'type': 'Pago Móvil',
+                          'bank': 'Bancamiga',
+                          'document': 'V-30707210',
+                          'phone': '04220578616',
+                          'logo': 'assets/images/bancamiga.png',
+                        },
+                        {
+                          'title': 'Pago Móvil - BBVA Provincial',
+                          'type': 'Pago Móvil',
+                          'bank': 'BBVA Provincial',
+                          'document': 'V-30707210',
+                          'phone': '04220578616',
+                          'logo': 'assets/images/bbva.png',
+                        },
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    _buildExpandableCategory(
+                      categoryKey: 'Transferencia Bancaria',
+                      title: 'Transferencia Bancaria',
+                      icon: Icons.account_balance_rounded,
+                      subOptions: [
+                        {
+                          'title': 'Transferencia - Bancamiga',
+                          'type': 'Transferencia Bancaria',
+                          'bank': 'Bancamiga',
+                          'holder': 'Compras NESO',
+                          'document': 'V-30707210',
+                          'accountNumber': '01720902769028808666',
+                          'logo': 'assets/images/bancamiga.png',
+                        },
+                        {
+                          'title': 'Transferencia - BBVA Provincial',
+                          'type': 'Transferencia Bancaria',
+                          'bank': 'BBVA Provincial',
+                          'holder': 'Compras NESO',
+                          'document': 'V-30707210',
+                          'accountNumber': '01080046330100381495',
+                          'logo': 'assets/images/bbva.png',
+                        },
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                   _buildDirectLogoCard(
                     methodData: NesoPaymentConfig.paypalMethodData,
+                    subtitle:
+                        'Acepta tarjeta de débito o crédito usando PayPal como intermediario',
                   ),
                   const SizedBox(height: 10),
                   _buildDirectLogoCard(
@@ -329,12 +307,14 @@ class _InstallmentCheckoutScreenState extends State<InstallmentCheckoutScreen> {
               height: 50,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _selectedFinalMethod != null && !_isSavingPayPal
-                      ? NesoColors.primary
-                      : Colors.grey.shade800,
-                  foregroundColor: _selectedFinalMethod != null && !_isSavingPayPal
-                      ? Colors.black
-                      : Colors.grey.shade500,
+                  backgroundColor:
+                      _selectedFinalMethod != null && !_isSavingPayPal
+                          ? NesoColors.primary
+                          : Colors.grey.shade800,
+                  foregroundColor:
+                      _selectedFinalMethod != null && !_isSavingPayPal
+                          ? Colors.black
+                          : Colors.grey.shade500,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12)),
                 ),
@@ -357,24 +337,6 @@ class _InstallmentCheckoutScreenState extends State<InstallmentCheckoutScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildDiscountBadge(String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: const BoxDecoration(
-        color: Colors.red,
-        borderRadius: BorderRadius.only(
-          topRight: Radius.circular(12),
-          bottomLeft: Radius.circular(8),
-        ),
-      ),
-      child: Text(
-        text,
-        style: const TextStyle(
-            color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
       ),
     );
   }
@@ -478,35 +440,37 @@ class _InstallmentCheckoutScreenState extends State<InstallmentCheckoutScreen> {
     );
   }
 
-  Widget _buildDirectLogoCard({required Map methodData}) {
+  Widget _buildDirectLogoCard({
+    required Map methodData,
+    String? subtitle,
+  }) {
     final bool isSelected =
         _selectedFinalMethod?['title'] == methodData['title'];
-    final badgeText = PaymentDiscountHelper.badgeTextForMethod(methodData);
 
-    return Stack(
-      children: [
-        InkWell(
-          onTap: () {
-            setState(() {
-              _selectedFinalMethod = methodData;
-              _expandedCategory = null;
-            });
-          },
+    return InkWell(
+      onTap: () {
+        setState(() {
+          _selectedFinalMethod = methodData;
+          _expandedCategory = null;
+        });
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? NesoColors.primary.withValues(alpha: 0.15)
+              : NesoColors.surface,
           borderRadius: BorderRadius.circular(12),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? NesoColors.primary.withValues(alpha: 0.15)
-                  : NesoColors.surface,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color:
-                    isSelected ? NesoColors.primary : const Color(0xFF2A2A2A),
-                width: isSelected ? 1.5 : 1,
-              ),
-            ),
-            child: Row(
+          border: Border.all(
+            color: isSelected ? NesoColors.primary : const Color(0xFF2A2A2A),
+            width: isSelected ? 1.5 : 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 SizedBox(
@@ -520,15 +484,19 @@ class _InstallmentCheckoutScreenState extends State<InstallmentCheckoutScreen> {
                       color: NesoColors.primary, size: 22),
               ],
             ),
-          ),
+            if (subtitle != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  color: NesoColors.textMuted,
+                  fontSize: 11.5,
+                ),
+              ),
+            ],
+          ],
         ),
-        if (badgeText != null)
-          Positioned(
-            top: 0,
-            right: 0,
-            child: _buildDiscountBadge(badgeText),
-          ),
-      ],
+      ),
     );
   }
 }

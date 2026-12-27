@@ -20,12 +20,13 @@ class NesoPaymentConfig {
 
   static Map<String, dynamic> get paypalMethodData => {
         'id': 'paypal_business_checkout',
-        'title': 'PayPal / Tarjeta (USD)',
+        'title': 'PayPal',
         'type': 'Plataforma Internacional',
         'bank': 'PayPal',
         'provider': 'paypal_checkout',
         'isDirectPaypal': true,
         'merchantName': merchantDisplayName,
         'logo': 'assets/images/paypal.png',
+        'subtitle': 'Paga con tarjeta de débito o crédito usando PayPal como intermediario',
       };
 }
