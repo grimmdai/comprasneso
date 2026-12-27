@@ -181,7 +181,7 @@ class NesoInvoicePdfService {
 
       final logoImage = await _loadLogoImage();
 
-      final normalizedInstallments = >[];
+      final normalizedInstallments = <Map<String, dynamic>>[];
       for (final rawItem in installmentsList) {
         if (rawItem is! Map) continue;
         final item = Map<String, dynamic>.from(rawItem);
