@@ -8,16 +8,14 @@ import 'package:comprasneso/core/utils/product_title_formatter.dart';
 
 class NesoInvoicePdfService {
   static const PdfColor _brandOrange = PdfColor.fromInt(0xFFF88802);
-  static const PdfColor _inkDark = PdfColor.fromInt(0xFF18181B);
-  static const PdfColor _inkBody = PdfColor.fromInt(0xFF27272A);
+  static const PdfColor _inkPrimary = PdfColor.fromInt(0xFF111827);
+  static const PdfColor _inkSecondary = PdfColor.fromInt(0xFF374151);
   static const PdfColor _inkMuted = PdfColor.fromInt(0xFF6B7280);
-  static const PdfColor _lineGrey = PdfColor.fromInt(0xFFD1D5DB);
-  static const PdfColor _rowTint = PdfColor.fromInt(0xFFF9FAFB);
-  static const PdfColor _orangeSoft = PdfColor.fromInt(0xFFFFF7ED);
-  static const PdfColor _paidBg = PdfColor.fromInt(0xFFECFDF5);
-  static const PdfColor _paidInk = PdfColor.fromInt(0xFF065F46);
+  static const PdfColor _ruleLight = PdfColor.fromInt(0xFFD1D5DB);
+  static const PdfColor _tableHeadBg = PdfColor.fromInt(0xFFF3F4F6);
 
-  static const String _logoAssetPath = 'assets/icon/Compras_NESO_logo_black.png';
+  static const String _logoAssetPath =
+      'assets/icon/Compras_NESO_logo_black.png';
 
   static String _sanitizePdfText(String input) {
     const map = {
@@ -188,7 +186,7 @@ class NesoInvoicePdfService {
 
       final logoImage = await _loadLogoImage();
 
-      final normalizedInstallments = <Map<String, dynamic>>[];
+      final normalizedInstallments = >[];
       for (final rawItem in installmentsList) {
         if (rawItem is! Map) continue;
         final item = Map<String, dynamic>.from(rawItem);
@@ -212,9 +210,6 @@ class NesoInvoicePdfService {
         final amt = _toDouble(item['amount']);
         final amtVes = bcvRate > 0 ? amt * bcvRate : 0.0;
         final isPaid = (item['status'] ?? 'pending').toString() == 'paid';
-        final statusText = _sanitizePdfText(
-          isPaid ? 'PAGADO (Ref: $reference)' : 'PENDIENTE',
-        );
 
         installmentRows.add([
           cuotLabel,
@@ -223,7 +218,7 @@ class NesoInvoicePdfService {
           isCurrencyContract || bcvRate <= 0
               ? 'USD'
               : 'Bs. ${amtVes.toStringAsFixed(2)}',
-          statusText,
+          isPaid ? 'Abonada' : 'Programada',
         ]);
       }
 
@@ -235,7 +230,7 @@ class NesoInvoicePdfService {
           isCurrencyContract || bcvRate <= 0
               ? 'USD'
               : 'Bs. ${totalVES.toStringAsFixed(2)}',
-          _sanitizePdfText('$paymentMethod / Ref: $reference'),
+          'Registrado',
         ]);
       }
 
@@ -244,17 +239,19 @@ class NesoInvoicePdfService {
       pdf.addPage(
         pw.MultiPage(
           pageFormat: PdfPageFormat.letter,
-          margin: const pw.EdgeInsets.fromLTRB(26, 24, 26, 26),
+          margin: const pw.EdgeInsets.fromLTRB(28, 24, 28, 26),
           footer: (pw.Context ctx) => pw.Container(
             padding: const pw.EdgeInsets.only(top: 6),
             decoration: const pw.BoxDecoration(
-              border: pw.Border(top: pw.BorderSide(color: _lineGrey, width: 0.8)),
+              border: pw.Border(
+                top: pw.BorderSide(color: _ruleLight, width: 0.7),
+              ),
             ),
             child: pw.Row(
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
                 pw.Text(
-                  'COMPRAS NESO - Comprobante Comercial No Fiscal | RIF: V-30707210-2',
+                  'COMPRAS NESO | RIF: V-30707210-2 | La Asuncion, Nueva Esparta',
                   style: const pw.TextStyle(fontSize: 7.2, color: _inkMuted),
                 ),
                 pw.Text(
@@ -266,103 +263,78 @@ class NesoInvoicePdfService {
           ),
           build: (pw.Context ctx) {
             return [
-              // Franja superior de marca
-              pw.Container(height: 5, color: _brandOrange),
-              pw.SizedBox(height: 10),
-
-              // Cabecera tipo Datalink (Izquierda: Empresa / Derecha: Documento)
+              // Cabecera blanca limpia con logo sin marco
               pw.Row(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
+                  if (logoImage != null)
+                    pw.Container(
+                      width: 64,
+                      height: 64,
+                      margin: const pw.EdgeInsets.only(right: 12),
+                      child: pw.Image(logoImage, fit: pw.BoxFit.contain),
+                    ),
                   pw.Expanded(
-                    flex: 6,
-                    child: pw.Row(
+                    child: pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
-                        if (logoImage != null)
-                          pw.Container(
-                            width: 54,
-                            height: 54,
-                            padding: const pw.EdgeInsets.all(5),
-                            margin: const pw.EdgeInsets.only(right: 10),
-                            decoration: pw.BoxDecoration(
-                              border: pw.Border.all(color: _lineGrey, width: 0.9),
-                              borderRadius: pw.BorderRadius.circular(6),
-                            ),
-                            child: pw.Image(logoImage, fit: pw.BoxFit.contain),
+                        pw.Text(
+                          'COMPRAS NESO',
+                          style: pw.TextStyle(
+                            fontSize: 16,
+                            fontWeight: pw.FontWeight.bold,
+                            color: _inkPrimary,
                           ),
-                        pw.Expanded(
-                          child: pw.Column(
-                            crossAxisAlignment: pw.CrossAxisAlignment.start,
-                            children: [
-                              pw.Text(
-                                'COMPRAS NESO',
-                                style: pw.TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: pw.FontWeight.bold,
-                                  color: _inkDark,
-                                ),
-                              ),
-                              pw.Text(
-                                'RIF: V-30707210-2  |  Titular: Daniel Eduardo Martinez Brito',
-                                style: const pw.TextStyle(
-                                  fontSize: 7.8,
-                                  color: _inkBody,
-                                ),
-                              ),
-                              pw.Text(
-                                'La Asuncion, Municipio Arismendi, Nueva Esparta, Venezuela',
-                                style: const pw.TextStyle(
-                                  fontSize: 7.5,
-                                  color: _inkMuted,
-                                ),
-                              ),
-                              pw.Text(
-                                'Tel: (0424) 8035200  |  Correo: clientesneso@gmail.com',
-                                style: const pw.TextStyle(
-                                  fontSize: 7.5,
-                                  color: _inkMuted,
-                                ),
-                              ),
-                            ],
+                        ),
+                        pw.Text(
+                          'RIF: V-30707210-2  |  Titular: Daniel Eduardo Martinez Brito',
+                          style: const pw.TextStyle(
+                            fontSize: 8,
+                            color: _inkSecondary,
+                          ),
+                        ),
+                        pw.Text(
+                          'La Asuncion, Municipio Arismendi, Nueva Esparta, Venezuela',
+                          style: const pw.TextStyle(
+                            fontSize: 7.6,
+                            color: _inkMuted,
+                          ),
+                        ),
+                        pw.Text(
+                          'Tel: (0424) 8035200  |  Correo: clientesneso@gmail.com',
+                          style: const pw.TextStyle(
+                            fontSize: 7.6,
+                            color: _inkMuted,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  pw.SizedBox(width: 12),
+                  pw.SizedBox(width: 14),
                   pw.Container(
-                    width: 185,
-                    padding: const pw.EdgeInsets.all(9),
-                    decoration: pw.BoxDecoration(
-                      color: _rowTint,
-                      border: pw.Border.all(color: _lineGrey, width: 0.9),
-                      borderRadius: pw.BorderRadius.circular(4),
+                    width: 175,
+                    padding: const pw.EdgeInsets.only(left: 10),
+                    decoration: const pw.BoxDecoration(
+                      border: pw.Border(
+                        left: pw.BorderSide(color: _brandOrange, width: 2),
+                      ),
                     ),
                     child: pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
-                        pw.Container(
-                          width: double.infinity,
-                          padding: const pw.EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 3,
-                          ),
-                          color: _inkDark,
-                          child: pw.Text(
-                            'FACTURA / COMPROBANTE',
-                            style: pw.TextStyle(
-                              color: _brandOrange,
-                              fontSize: 8,
-                              fontWeight: pw.FontWeight.bold,
-                            ),
+                        pw.Text(
+                          'FACTURA',
+                          style: pw.TextStyle(
+                            fontSize: 12,
+                            fontWeight: pw.FontWeight.bold,
+                            color: _inkPrimary,
                           ),
                         ),
-                        pw.SizedBox(height: 5),
-                        _metaRow('N° Documento:', docNumberCode),
-                        _metaRow('N° Control:', controlNumber),
-                        _metaRow('Fecha Emision:', issueDate),
-                        _metaRow(
+                        pw.SizedBox(height: 3),
+                        _metaLine('Documento:', docNumberCode),
+                        _metaLine('Control:', controlNumber),
+                        _metaLine('Emision:', issueDate),
+                        _metaLine(
                           'Modalidad:',
                           installments > 0
                               ? 'Cuotas ($installments)'
@@ -373,98 +345,95 @@ class NesoInvoicePdfService {
                   ),
                 ],
               ),
-              pw.SizedBox(height: 12),
+              pw.SizedBox(height: 10),
+              pw.Container(height: 1.2, color: _inkPrimary),
+              pw.SizedBox(height: 10),
 
-              // Datos del cliente en grilla limpia
-              pw.Container(
-                width: double.infinity,
-                decoration: pw.BoxDecoration(
-                  border: pw.Border.all(color: _lineGrey, width: 0.9),
-                ),
-                child: pw.Column(
-                  children: [
-                    _bandHeader('DATOS DEL CLIENTE Y ENTREGA'),
-                    pw.Padding(
-                      padding: const pw.EdgeInsets.all(8),
-                      child: pw.Column(
-                        children: [
-                          pw.Row(
-                            children: [
-                              pw.Expanded(
-                                flex: 6,
-                                child: _kvInline('Razon Social:', clientName),
-                              ),
-                              pw.Expanded(
-                                flex: 4,
-                                child: _kvInline('C.I. / RIF:', docText),
-                              ),
-                            ],
-                          ),
-                          pw.SizedBox(height: 4),
-                          pw.Row(
-                            children: [
-                              pw.Expanded(
-                                flex: 6,
-                                child: _kvInline('Telefono / WhatsApp:', phoneText),
-                              ),
-                              pw.Expanded(
-                                flex: 4,
-                                child: _kvInline(
-                                  'Ciudad / Estado:',
-                                  locationText.isNotEmpty
-                                      ? locationText
-                                      : 'No especificado',
-                                ),
-                              ),
-                            ],
-                          ),
-                          pw.SizedBox(height: 4),
-                          _kvInline(
-                            'Direccion de Entrega:',
-                            addressText.isNotEmpty
-                                ? addressText
-                                : 'No especificada',
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              pw.SizedBox(height: 12),
-
-              // Detalle de productos / servicios (anchos explícitos)
-              _bandHeader('DETALLE DE PRODUCTOS / SERVICIOS'),
+              // Datos del cliente en retícula blanca
               pw.Table(
-                border: pw.TableBorder.all(color: _lineGrey, width: 0.8),
+                border: pw.TableBorder.all(color: _ruleLight, width: 0.6),
                 columnWidths: const {
-                  0: pw.FlexColumnWidth(0.9),
-                  1: pw.FlexColumnWidth(3.6),
-                  2: pw.FlexColumnWidth(2.4),
-                  3: pw.FlexColumnWidth(1.3),
-                  4: pw.FlexColumnWidth(1.2),
-                  5: pw.FlexColumnWidth(1.4),
+                  0: pw.FlexColumnWidth(1.6),
+                  1: pw.FlexColumnWidth(3.4),
+                  2: pw.FlexColumnWidth(1.3),
+                  3: pw.FlexColumnWidth(2.7),
                 },
                 children: [
                   pw.TableRow(
-                    decoration: const pw.BoxDecoration(color: _rowTint),
+                    children: [
+                      _labelCell('Razon Social'),
+                      _valueCell(clientName),
+                      _labelCell('C.I. / RIF'),
+                      _valueCell(docText),
+                    ],
+                  ),
+                  pw.TableRow(
+                    children: [
+                      _labelCell('Telefono'),
+                      _valueCell(phoneText),
+                      _labelCell('Ciudad / Edo.'),
+                      _valueCell(
+                        locationText.isNotEmpty
+                            ? locationText
+                            : 'No especificado',
+                      ),
+                    ],
+                  ),
+                  pw.TableRow(
+                    children: [
+                      _labelCell('Entrega'),
+                      pw.Padding(
+                        padding: const pw.EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4.5,
+                        ),
+                        child: pw.Text(
+                          addressText.isNotEmpty
+                              ? addressText
+                              : 'No especificada',
+                          style: pw.TextStyle(
+                            fontSize: 8,
+                            fontWeight: pw.FontWeight.bold,
+                            color: _inkPrimary,
+                          ),
+                        ),
+                      ),
+                      _labelCell('Via / Ref.'),
+                      _valueCell('$paymentMethod ($reference)'),
+                    ],
+                  ),
+                ],
+              ),
+              pw.SizedBox(height: 12),
+
+              // Detalle del producto
+              pw.Table(
+                border: pw.TableBorder.all(color: _ruleLight, width: 0.6),
+                columnWidths: const {
+                  0: pw.FlexColumnWidth(0.9),
+                  1: pw.FlexColumnWidth(4.5),
+                  2: pw.FlexColumnWidth(1.5),
+                  3: pw.FlexColumnWidth(1.4),
+                  4: pw.FlexColumnWidth(1.7),
+                },
+                children: [
+                  pw.TableRow(
+                    decoration: const pw.BoxDecoration(color: _tableHeadBg),
                     children: [
                       _th('Cant.'),
                       _th('Descripcion'),
-                      _th('Metodo / Ref.'),
                       _th('P. Unit.', align: pw.TextAlign.right),
-                      _th('Desc.', align: pw.TextAlign.right),
-                      _th('Total USD', align: pw.TextAlign.right),
+                      _th('Descuento', align: pw.TextAlign.right),
+                      _th('Valor Total', align: pw.TextAlign.right),
                     ],
                   ),
                   pw.TableRow(
                     children: [
                       _td('1'),
                       _td(itemDescription),
-                      _td('$paymentMethod\nRef: $reference'),
                       _td('\$${totalUSD.toStringAsFixed(2)}',
                           align: pw.TextAlign.right),
-                      _td('-\$${discountUSD.toStringAsFixed(2)}',
+                      _td('\$${discountUSD.toStringAsFixed(2)}',
                           align: pw.TextAlign.right),
                       _td('\$${paidUSD.toStringAsFixed(2)}',
                           align: pw.TextAlign.right, bold: true),
@@ -474,127 +443,80 @@ class NesoInvoicePdfService {
               ),
               pw.SizedBox(height: 12),
 
-              // Cierre de pago y totales (estilo Datalink)
+              // Totales alineados a la derecha sobre blanco
               pw.Row(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                mainAxisAlignment: pw.MainAxisAlignment.end,
                 children: [
-                  pw.Expanded(
-                    flex: 5,
-                    child: pw.Container(
-                      decoration: pw.BoxDecoration(
-                        border: pw.Border.all(color: _lineGrey, width: 0.8),
-                      ),
-                      child: pw.Column(
-                        crossAxisAlignment: pw.CrossAxisAlignment.start,
-                        children: [
-                          _bandHeader('FORMA DE PAGO Y VERIFICACION'),
-                          pw.Padding(
-                            padding: const pw.EdgeInsets.all(8),
-                            child: pw.Column(
-                              crossAxisAlignment: pw.CrossAxisAlignment.start,
-                              children: [
-                                _kvInline('Metodo:', paymentMethod),
-                                pw.SizedBox(height: 3),
-                                _kvInline('Referencia:', reference),
-                                pw.SizedBox(height: 3),
-                                _kvInline(
-                                  'Tasa BCV Ref.:',
-                                  bcvRate > 0
-                                      ? 'Bs. ${bcvRate.toStringAsFixed(2)}'
-                                      : 'Operacion en divisas',
-                                ),
-                                pw.SizedBox(height: 7),
-                                pw.Container(
-                                  width: double.infinity,
-                                  padding: const pw.EdgeInsets.all(6),
-                                  color: _paidBg,
-                                  child: pw.Text(
-                                    'Estado: Operacion registrada en Compras NESO.',
-                                    style: pw.TextStyle(
-                                      color: _paidInk,
-                                      fontSize: 7.6,
-                                      fontWeight: pw.FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
+                  pw.Container(
+                    width: 245,
+                    child: pw.Table(
+                      border: pw.TableBorder.all(color: _ruleLight, width: 0.6),
+                      columnWidths: const {
+                        0: pw.FlexColumnWidth(5.5),
+                        1: pw.FlexColumnWidth(4.5),
+                      },
+                      children: [
+                        _summaryRow(
+                          'Subtotal USD',
+                          '\$${totalUSD.toStringAsFixed(2)}',
+                        ),
+                        _summaryRow(
+                          'Descuento',
+                          '\$${discountUSD.toStringAsFixed(2)}',
+                        ),
+                        _summaryRow(
+                          'Total Operacion (USD)',
+                          '\$${paidUSD.toStringAsFixed(2)}',
+                          bold: true,
+                        ),
+                        if (bcvRate > 0)
+                          _summaryRow(
+                            'Tasa BCV Referencial',
+                            'Bs. ${bcvRate.toStringAsFixed(2)}',
                           ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  pw.SizedBox(width: 12),
-                  pw.Expanded(
-                    flex: 5,
-                    child: pw.Container(
-                      decoration: pw.BoxDecoration(
-                        border: pw.Border.all(color: _lineGrey, width: 0.8),
-                      ),
-                      child: pw.Column(
-                        children: [
-                          _bandHeader('RESUMEN DE TOTALES'),
-                          pw.Padding(
-                            padding: const pw.EdgeInsets.all(8),
-                            child: pw.Column(
-                              children: [
-                                _totalRow(
-                                  'Subtotal USD:',
-                                  '\$${totalUSD.toStringAsFixed(2)}',
-                                ),
-                                _totalRow(
-                                  'Descuento Unico:',
-                                  '-\$${discountUSD.toStringAsFixed(2)}',
-                                ),
-                                pw.Divider(color: _lineGrey, height: 8),
-                                _totalRow(
-                                  'Total Operacion (USD):',
-                                  '\$${paidUSD.toStringAsFixed(2)}',
-                                  bold: true,
-                                ),
-                                if (!isCurrencyContract && totalVES > 0)
-                                  _totalRow(
-                                    'Equivalente Bs (BCV):',
-                                    'Bs. ${totalVES.toStringAsFixed(2)}',
-                                    bold: true,
-                                    accent: true,
-                                  ),
-                              ],
-                            ),
+                        if (!isCurrencyContract && totalVES > 0)
+                          _summaryRow(
+                            'Total Equivalente Bs.',
+                            'Bs. ${totalVES.toStringAsFixed(2)}',
+                            bold: true,
+                            accent: true,
                           ),
-                        ],
-                      ),
+                      ],
                     ),
                   ),
                 ],
               ),
               pw.SizedBox(height: 14),
 
-              // Cronograma de cuotas
+              // Cronograma de cuotas si aplica
               if (installmentRows.isNotEmpty) ...[
-                _bandHeader(
-                  installments > 0
-                      ? 'CRONOGRAMA Y ABONOS (PLAN $installments CUOTAS)'
-                      : 'REGISTRO DE ABONO',
+                pw.Text(
+                  'PLAN DE CUOTAS ($installments)',
+                  style: pw.TextStyle(
+                    fontSize: 8.5,
+                    fontWeight: pw.FontWeight.bold,
+                    color: _inkPrimary,
+                  ),
                 ),
+                pw.SizedBox(height: 4),
                 pw.Table(
-                  border: pw.TableBorder.all(color: _lineGrey, width: 0.8),
+                  border: pw.TableBorder.all(color: _ruleLight, width: 0.6),
                   columnWidths: const {
-                    0: pw.FlexColumnWidth(2.4),
-                    1: pw.FlexColumnWidth(1.3),
-                    2: pw.FlexColumnWidth(1.2),
-                    3: pw.FlexColumnWidth(1.5),
-                    4: pw.FlexColumnWidth(2.6),
+                    0: pw.FlexColumnWidth(2.8),
+                    1: pw.FlexColumnWidth(1.5),
+                    2: pw.FlexColumnWidth(1.5),
+                    3: pw.FlexColumnWidth(1.8),
+                    4: pw.FlexColumnWidth(1.6),
                   },
                   children: [
                     pw.TableRow(
-                      decoration: const pw.BoxDecoration(color: _rowTint),
+                      decoration: const pw.BoxDecoration(color: _tableHeadBg),
                       children: [
-                        _th('Cuota'),
-                        _th('Vencimiento'),
+                        _th('Concepto'),
+                        _th('Fecha'),
                         _th('Monto USD', align: pw.TextAlign.right),
-                        _th('Ref. / Bs', align: pw.TextAlign.right),
-                        _th('Estado'),
+                        _th('Ref. / Bs.', align: pw.TextAlign.right),
+                        _th('Detalle'),
                       ],
                     ),
                     ...installmentRows.map(
@@ -610,24 +532,24 @@ class NesoInvoicePdfService {
                     ),
                   ],
                 ),
-                pw.SizedBox(height: 16),
+                pw.SizedBox(height: 18),
               ],
 
-              // Firmas
+              // Firmas simples con línea superior
               pw.Row(
                 children: [
                   pw.Expanded(
                     child: pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
-                        pw.Container(height: 0.9, color: _inkDark),
+                        pw.Container(height: 0.8, color: _inkSecondary),
                         pw.SizedBox(height: 4),
                         pw.Text(
-                          'COMPRAS NESO - Firma Autorizada',
+                          'COMPRAS NESO',
                           style: pw.TextStyle(
                             fontSize: 8,
                             fontWeight: pw.FontWeight.bold,
-                            color: _inkDark,
+                            color: _inkPrimary,
                           ),
                         ),
                         pw.Text(
@@ -640,19 +562,19 @@ class NesoInvoicePdfService {
                       ],
                     ),
                   ),
-                  pw.SizedBox(width: 28),
+                  pw.SizedBox(width: 32),
                   pw.Expanded(
                     child: pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
-                        pw.Container(height: 0.9, color: _inkDark),
+                        pw.Container(height: 0.8, color: _inkSecondary),
                         pw.SizedBox(height: 4),
                         pw.Text(
-                          'Recibido Conforme (Cliente)',
+                          'Recibido Conforme',
                           style: pw.TextStyle(
                             fontSize: 8,
                             fontWeight: pw.FontWeight.bold,
-                            color: _inkDark,
+                            color: _inkPrimary,
                           ),
                         ),
                         pw.Text(
@@ -695,31 +617,9 @@ class NesoInvoicePdfService {
     }
   }
 
-  static pw.Widget _bandHeader(String title) {
-    return pw.Container(
-      width: double.infinity,
-      padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
-      decoration: const pw.BoxDecoration(
-        color: _orangeSoft,
-        border: pw.Border(
-          left: pw.BorderSide(color: _brandOrange, width: 3),
-          bottom: pw.BorderSide(color: _lineGrey, width: 0.6),
-        ),
-      ),
-      child: pw.Text(
-        _sanitizePdfText(title),
-        style: pw.TextStyle(
-          fontSize: 8,
-          fontWeight: pw.FontWeight.bold,
-          color: _inkDark,
-        ),
-      ),
-    );
-  }
-
-  static pw.Widget _metaRow(String label, String value) {
+  static pw.Widget _metaLine(String label, String value) {
     return pw.Padding(
-      padding: const pw.EdgeInsets.symmetric(vertical: 1.3),
+      padding: const pw.EdgeInsets.symmetric(vertical: 1),
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
@@ -732,7 +632,7 @@ class NesoInvoicePdfService {
             style: pw.TextStyle(
               fontSize: 7.6,
               fontWeight: pw.FontWeight.bold,
-              color: _inkDark,
+              color: _inkPrimary,
             ),
           ),
         ],
@@ -740,29 +640,32 @@ class NesoInvoicePdfService {
     );
   }
 
-  static pw.Widget _kvInline(String label, String value) {
-    return pw.Row(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Text(
-          _sanitizePdfText('$label '),
-          style: pw.TextStyle(
-            fontSize: 7.8,
-            fontWeight: pw.FontWeight.bold,
-            color: _inkMuted,
-          ),
+  static pw.Widget _labelCell(String text) {
+    return pw.Container(
+      color: _tableHeadBg,
+      padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4.5),
+      child: pw.Text(
+        _sanitizePdfText(text),
+        style: pw.TextStyle(
+          fontSize: 7.6,
+          fontWeight: pw.FontWeight.bold,
+          color: _inkSecondary,
         ),
-        pw.Expanded(
-          child: pw.Text(
-            _sanitizePdfText(value),
-            style: pw.TextStyle(
-              fontSize: 7.8,
-              fontWeight: pw.FontWeight.bold,
-              color: _inkBody,
-            ),
-          ),
+      ),
+    );
+  }
+
+  static pw.Widget _valueCell(String text) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4.5),
+      child: pw.Text(
+        _sanitizePdfText(text),
+        style: pw.TextStyle(
+          fontSize: 7.8,
+          fontWeight: pw.FontWeight.bold,
+          color: _inkPrimary,
         ),
-      ],
+      ),
     );
   }
 
@@ -775,7 +678,7 @@ class NesoInvoicePdfService {
         style: pw.TextStyle(
           fontSize: 7.6,
           fontWeight: pw.FontWeight.bold,
-          color: _inkDark,
+          color: _inkPrimary,
         ),
       ),
     );
@@ -787,48 +690,51 @@ class NesoInvoicePdfService {
     bool bold = false,
   }) {
     return pw.Padding(
-      padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5.5),
+      padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
       child: pw.Text(
         _sanitizePdfText(text),
         textAlign: align,
         style: pw.TextStyle(
-          fontSize: 7.7,
+          fontSize: 7.8,
           fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
-          color: _inkBody,
+          color: _inkSecondary,
         ),
       ),
     );
   }
 
-  static pw.Widget _totalRow(
+  static pw.TableRow _summaryRow(
     String label,
     String value, {
     bool bold = false,
     bool accent = false,
   }) {
-    return pw.Padding(
-      padding: const pw.EdgeInsets.symmetric(vertical: 2.2),
-      child: pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        children: [
-          pw.Text(
+    return pw.TableRow(
+      children: [
+        pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: pw.Text(
             _sanitizePdfText(label),
             style: pw.TextStyle(
-              fontSize: 8,
+              fontSize: 7.8,
               fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
-              color: accent ? _brandOrange : _inkBody,
+              color: accent ? _brandOrange : _inkSecondary,
             ),
           ),
-          pw.Text(
+        ),
+        pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: pw.Text(
             _sanitizePdfText(value),
+            textAlign: pw.TextAlign.right,
             style: pw.TextStyle(
-              fontSize: 8.2,
+              fontSize: 7.8,
               fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
-              color: accent ? _brandOrange : _inkDark,
+              color: accent ? _brandOrange : _inkPrimary,
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
