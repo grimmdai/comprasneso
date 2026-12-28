@@ -36,7 +36,10 @@ class CatalogRepository {
       final firstToken = name
           .split(RegExp(r'\s+'))
           .first
-          .replaceAll(RegExp(r'^[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]+|[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]+$'), '');
+          .replaceAll(
+            RegExp(r'^[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]+|[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]+$'),
+            '',
+          );
 
       if (firstToken.isNotEmpty) {
         return firstToken;
@@ -63,6 +66,7 @@ class CatalogRepository {
             data['carouselImages'],
             imageUrl,
           ),
+          colors: Product.parseColors(data['colors']),
           priceUSD: _parsePrice(data['priceUSD']),
           description: data['description'] ?? '',
           variant: data['variant'] ?? 'Estándar',
@@ -92,6 +96,7 @@ class CatalogRepository {
             data['carouselImages'],
             imageUrl,
           ),
+          colors: Product.parseColors(data['colors']),
           priceUSD: _parsePrice(data['priceUSD']),
           description: data['description'] ?? '',
           variant: data['variant'] ?? 'Estándar',

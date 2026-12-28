@@ -27,6 +27,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   double _activeBcvRate = 36.5;
 
   late Product _selectedVariant;
+  ProductColorOption? _selectedColor;
   int _selectedInstallments = 0; // 0 = Contado, 3, 6, 9, 12 cuotas
   String _frequency = 'Quincenal';
   final List<int> _installmentOptions = [0, 3, 6, 9, 12];
@@ -35,6 +36,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   void initState() {
     super.initState();
     _selectedVariant = widget.group.variants.first;
+    _selectedColor = _resolveInitialColor(_selectedVariant);
     _loadBcvRate();
   }
 
@@ -44,12 +46,54 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     setState(() => _activeBcvRate = rate);
   }
 
+  List<ProductColorOption> _colorsForVariant(Product variant) {
+    if (variant.colors.isNotEmpty) return variant.colors;
+    for (final v in widget.group.variants) {
+      if (v.colors.isNotEmpty) return v.colors;
+    }
+    return const [];
+  }
+
+  ProductColorOption? _resolveInitialColor(Product variant) {
+    final colors = _colorsForVariant(variant);
+    if (colors.isEmpty) return null;
+    if (_selectedColor != null) {
+      final match = colors.where(
+        (c) => c.name.toLowerCase() == _selectedColor!.name.toLowerCase(),
+      );
+      if (match.isNotEmpty) return match.first;
+    }
+    return colors.first;
+  }
+
+  Color _parseHexColor(String hex) {
+    final cleaned = hex.trim().replaceFirst('#', '');
+    if (cleaned.length == 6) {
+      final value = int.tryParse('FF$cleaned', radix: 16);
+      if (value != null) return Color(value);
+    } else if (cleaned.length == 8) {
+      final value = int.tryParse(cleaned, radix: 16);
+      if (value != null) return Color(value);
+    }
+    return NesoColors.primary;
+  }
+
   String _resolveVariantLabel(Product variant) {
     final extracted = ProductGrouperService.extractVariantLabel(
       variant,
       widget.group.baseName,
     );
     return ProductTitleFormatter.cleanVariantLabel(extracted);
+  }
+
+  String _composeEffectiveVariantLabel(String baseVariantLabel) {
+    final colorName = _selectedColor?.name.trim() ?? '';
+    if (colorName.isEmpty) return baseVariantLabel;
+    if (baseVariantLabel.isEmpty ||
+        baseVariantLabel.toLowerCase() == 'estándar') {
+      return colorName;
+    }
+    return '$baseVariantLabel · $colorName';
   }
 
   Future<void> _openContractFlow(String variantLabel, double amount) async {
@@ -118,6 +162,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       fallback: _selectedVariant.name,
     );
     final variantLabel = _resolveVariantLabel(_selectedVariant);
+    final effectiveVariantLabel = _composeEffectiveVariantLabel(variantLabel);
+    final availableColors = _colorsForVariant(_selectedVariant);
+    final colorImages = _selectedColor?.images ?? const <String>[];
+    final heroPrimaryImage = colorImages.isNotEmpty
+        ? colorImages.first
+        : _selectedVariant.imageUrl;
+    final heroCarouselUrls = colorImages.isNotEmpty
+        ? colorImages
+        : _selectedVariant.carouselImages;
+
     final topInset = MediaQuery.of(context).padding.top;
     final bottomInset = MediaQuery.of(context).padding.bottom;
 
@@ -136,8 +190,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 ProductDetailHero(
-                  primaryImageUrl: _selectedVariant.imageUrl,
-                  carouselUrls: _selectedVariant.carouselImages,
+                  primaryImageUrl: heroPrimaryImage,
+                  carouselUrls: heroCarouselUrls,
                 ),
                 const SizedBox(height: 16),
 
@@ -158,11 +212,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         fontWeight: FontWeight.w900,
                       ),
                     ),
-                    if (isAvailable && variantLabel != 'Estándar') ...[
+                    if (isAvailable && effectiveVariantLabel != 'Estándar') ...[
                       const SizedBox(width: 12),
                       Flexible(
                         child: Text(
-                          variantLabel,
+                          effectiveVariantLabel,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.end,
@@ -196,8 +250,100 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       return OrderOptionPill(
                         label: label,
                         selected: variant.id == _selectedVariant.id,
+                        onTap: () => setState(() {
+                          _selectedVariant = variant;
+                          _selectedColor = _resolveInitialColor(variant);
+                        }),
+                      );
+                    }).toList(),
+                  ),
+                ],
+
+                if (availableColors.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      const Text(
+                        'Color',
+                        style: TextStyle(
+                          color: NesoColors.textLight,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                      if (_selectedColor != null) ...[
+                        const SizedBox(width: 8),
+                        Text(
+                          _selectedColor!.name,
+                          style: const TextStyle(
+                            color: NesoColors.primary,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: availableColors.map((colorOption) {
+                      final isSelected =
+                          _selectedColor?.name.toLowerCase() ==
+                              colorOption.name.toLowerCase();
+                      final swatchColor = _parseHexColor(colorOption.hex);
+
+                      return GestureDetector(
                         onTap: () =>
-                            setState(() => _selectedVariant = variant),
+                            setState(() => _selectedColor = colorOption),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? NesoColors.primary.withValues(alpha: 0.18)
+                                : Colors.white.withValues(alpha: 0.05),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: isSelected
+                                  ? NesoColors.primary
+                                  : Colors.white.withValues(alpha: 0.14),
+                              width: isSelected ? 1.5 : 1,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 16,
+                                height: 16,
+                                decoration: BoxDecoration(
+                                  color: swatchColor,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.45),
+                                    width: 1,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              Text(
+                                colorOption.name,
+                                style: TextStyle(
+                                  color: isSelected
+                                      ? NesoColors.textLight
+                                      : NesoColors.textMuted,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       );
                     }).toList(),
                   ),
@@ -334,7 +480,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               frequency: _frequency,
               displayAmount: installmentAmount,
               onPressed: () =>
-                  _openContractFlow(variantLabel, installmentAmount),
+                  _openContractFlow(effectiveVariantLabel, installmentAmount),
             ),
           ),
         ],

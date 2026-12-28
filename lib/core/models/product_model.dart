@@ -1,13 +1,43 @@
+class ProductColorOption {
+  final String name;
+  final String hex;
+  final List<String> images;
+
+  const ProductColorOption({
+    required this.name,
+    this.hex = '',
+    this.images = const [],
+  });
+
+  factory ProductColorOption.fromMap(Map<String, dynamic> map) {
+    final rawImages = map['images'];
+    final images = rawImages is List
+        ? rawImages
+            .map((e) => e?.toString().trim() ?? '')
+            .where((e) => e.isNotEmpty)
+            .toSet()
+            .toList()
+        : const <String>[];
+
+    return ProductColorOption(
+      name: (map['name'] ?? '').toString().trim(),
+      hex: (map['hex'] ?? '').toString().trim(),
+      images: images,
+    );
+  }
+}
+
 class Product {
   final String id;
-  final String name;       // Ejemplo: "Google Pixel 10"
-  final String brand;      // Ejemplo: "Google"
-  final String category;   // Ejemplo: "Smartphones"
+  final String name;
+  final String brand;
+  final String category;
   final String imageUrl;
   final List<String> carouselImages;
-  final double priceUSD;   // Precio base de esta variante
+  final List<ProductColorOption> colors;
+  final double priceUSD;
   final String description;
-  final String variant;    // Ejemplo: "128GB / 8GB" o "Wi-Fi"
+  final String variant;
 
   Product({
     required this.id,
@@ -16,14 +46,14 @@ class Product {
     required this.category,
     required this.imageUrl,
     this.carouselImages = const [],
+    this.colors = const [],
     required this.priceUSD,
     required this.description,
     required this.variant,
   });
 
-  // Cálculo de cuotas financiadas (dividido en 3, 6, 9 y 12 cuotas)
   double getInstallmentPrice(int months, double bcvRate) {
-    double totalFinanced = priceUSD;
+    final totalFinanced = priceUSD;
     return (totalFinanced / months) * bcvRate;
   }
 
@@ -39,5 +69,14 @@ class Product {
           item.toString().trim(),
     ];
     return parsed.toSet().toList();
+  }
+
+  static List<ProductColorOption> parseColors(dynamic rawColors) {
+    if (rawColors is! List) return const [];
+    return rawColors
+        .whereType()
+        .map((item) => ProductColorOption.fromMap(Map<String, dynamic>.from(item)))
+        .where((c) => c.name.isNotEmpty)
+        .toList();
   }
 }
