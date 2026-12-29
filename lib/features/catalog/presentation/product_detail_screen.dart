@@ -293,6 +293,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           _selectedColor?.name.toLowerCase() ==
                               colorOption.name.toLowerCase();
                       final swatchColor = _parseHexColor(colorOption.hex);
+                      final luminance = swatchColor.computeLuminance();
+                      final isVeryDark = luminance < 0.08;
 
                       return GestureDetector(
                         onTap: () =>
@@ -300,45 +302,49 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 160),
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 7,
+                            horizontal: 13,
+                            vertical: 9,
                           ),
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? NesoColors.primary.withValues(alpha: 0.18)
-                                : Colors.white.withValues(alpha: 0.05),
+                                ? NesoColors.primary
+                                : NesoColors.surface,
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(
                               color: isSelected
                                   ? NesoColors.primary
-                                  : Colors.white.withValues(alpha: 0.14),
-                              width: isSelected ? 1.5 : 1,
+                                  : Colors.white.withValues(alpha: 0.12),
+                              width: 1,
                             ),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Container(
-                                width: 16,
-                                height: 16,
+                                width: 12,
+                                height: 12,
                                 decoration: BoxDecoration(
                                   color: swatchColor,
                                   shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.45),
-                                    width: 1,
-                                  ),
+                                  border: isSelected && isVeryDark
+                                      ? Border.all(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.35,
+                                          ),
+                                          width: 1,
+                                        )
+                                      : null,
                                 ),
                               ),
-                              const SizedBox(width: 7),
+                              const SizedBox(width: 8),
                               Text(
                                 colorOption.name,
                                 style: TextStyle(
                                   color: isSelected
-                                      ? NesoColors.textLight
-                                      : NesoColors.textMuted,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
+                                      ? Colors.black
+                                      : NesoColors.textLight,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                             ],
