@@ -1,0 +1,13 @@
+[1mdiff --git a/.github/workflows/build-signed-apk.yml b/.github/workflows/build-signed-apk.yml[m
+[1mindex 65fa1d4..b17946b 100644[m
+[1m--- a/.github/workflows/build-signed-apk.yml[m
+[1m+++ b/.github/workflows/build-signed-apk.yml[m
+[36m@@ -32,7 +32,7 @@[m [mjobs:[m
+           cache: true[m
+ [m
+       - name: Cache Gradle caches and wrapper[m
+[31m-        uses: actions/cache@v4[m
+[32m+[m[32m        uses: actions/cache@v5[m
+         with:[m
+           path: |[m
+             ~/.gradle/caches[m

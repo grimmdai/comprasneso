@@ -25,6 +25,37 @@ class ContractPaymentInfoCard extends StatelessWidget {
       paymentMethodData['isWallet'] == true ||
       paymentMethodData['id'] == 'wallet_balance';
 
+  String _bankCodeFor(String bankName) {
+    final normalized = bankName.toLowerCase();
+    if (normalized.contains('provincial') || normalized.contains('bbva')) {
+      return '0108';
+    }
+    if (normalized.contains('bancamiga')) {
+      return '0172';
+    }
+    return '';
+  }
+
+  String? _buildPagoMovilCopyBlock(Map method) {
+    if (method['type'] != 'Pago Móvil') return null;
+
+    final bank = (method['bank'] ?? '').toString().trim();
+    final code = _bankCodeFor(bank);
+    final bankLine = code.isNotEmpty ? '($code) $bank' : bank;
+    final doc = (method['document'] ?? '')
+        .toString()
+        .replaceFirst(RegExp(r'^[VvEeJj]-?'), '')
+        .trim();
+    final phone = (method['phone'] ?? '').toString().trim();
+
+    final lines = <String>[
+      if (bankLine.isNotEmpty) bankLine,
+      if (doc.isNotEmpty) doc,
+      if (phone.isNotEmpty) phone,
+    ];
+    return lines.isEmpty ? null : lines.join('\n');
+  }
+
   void _copyToClipboard(BuildContext context, String text, String label) {
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
@@ -78,6 +109,7 @@ class ContractPaymentInfoCard extends StatelessWidget {
     final isForeignMethod =
         paymentMethodData['type'] == 'Plataforma Internacional' ||
             paymentMethodData['type'] == 'Criptomonedas';
+    final pagoMovilBlock = _buildPagoMovilCopyBlock(paymentMethodData);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -141,7 +173,7 @@ class ContractPaymentInfoCard extends StatelessWidget {
                   const Divider(color: Color(0xFF333333)),
                 ],
                 if (paymentMethodData['document'] != null) ...[
-                  _buildCopyableRow(context, 'Cédula / RIFF',
+                  _buildCopyableRow(context, 'Cédula / RIF',
                       paymentMethodData['document'].toString()),
                   const Divider(color: Color(0xFF333333)),
                 ],
@@ -172,6 +204,37 @@ class ContractPaymentInfoCard extends StatelessWidget {
                 ],
                 _buildCopyableRow(context, 'Banco / Plataforma',
                     paymentMethodData['bank'].toString()),
+                if (pagoMovilBlock != null) ...[
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 44,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: NesoColors.primary,
+                        side: BorderSide(
+                          color: NesoColors.primary.withValues(alpha: 0.65),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      icon: const Icon(Icons.copy_all_rounded, size: 18),
+                      label: const Text(
+                        'Copiar todos los datos',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
+                      onPressed: () => _copyToClipboard(
+                        context,
+                        pagoMovilBlock,
+                        'Todos los datos de Pago Móvil',
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

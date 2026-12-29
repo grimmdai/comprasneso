@@ -77,6 +77,37 @@ class _InstallmentPaymentDetailsScreenState
     return '${minutes.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
   }
 
+  String _bankCodeFor(String bankName) {
+    final normalized = bankName.toLowerCase();
+    if (normalized.contains('provincial') || normalized.contains('bbva')) {
+      return '0108';
+    }
+    if (normalized.contains('bancamiga')) {
+      return '0172';
+    }
+    return '';
+  }
+
+  String? _buildPagoMovilCopyBlock(Map method) {
+    if (method['type'] != 'Pago Móvil') return null;
+
+    final bank = (method['bank'] ?? '').toString().trim();
+    final code = _bankCodeFor(bank);
+    final bankLine = code.isNotEmpty ? '($code) $bank' : bank;
+    final doc = (method['document'] ?? '')
+        .toString()
+        .replaceFirst(RegExp(r'^[VvEeJj]-?'), '')
+        .trim();
+    final phone = (method['phone'] ?? '').toString().trim();
+
+    final lines = <String>[
+      if (bankLine.isNotEmpty) bankLine,
+      if (doc.isNotEmpty) doc,
+      if (phone.isNotEmpty) phone,
+    ];
+    return lines.isEmpty ? null : lines.join('\n');
+  }
+
   void _copyToClipboard(String text, String label) {
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
@@ -197,6 +228,7 @@ class _InstallmentPaymentDetailsScreenState
     final method = widget.paymentMethodData;
     final isForeignMethod = method['type'] == 'Plataforma Internacional' ||
         method['type'] == 'Criptomonedas';
+    final pagoMovilBlock = _buildPagoMovilCopyBlock(method);
     final canSubmit = !_isSubmitting &&
         _referenceController.text.trim().isNotEmpty &&
         _receiptImageBytes != null;
@@ -318,6 +350,36 @@ class _InstallmentPaymentDetailsScreenState
                   ],
                   _buildCopyableRow(
                       'Banco / Plataforma', method['bank'].toString()),
+                  if (pagoMovilBlock != null) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 44,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: NesoColors.primary,
+                          side: BorderSide(
+                            color: NesoColors.primary.withValues(alpha: 0.65),
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        icon: const Icon(Icons.copy_all_rounded, size: 18),
+                        label: const Text(
+                          'Copiar todos los datos',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
+                        onPressed: () => _copyToClipboard(
+                          pagoMovilBlock,
+                          'Todos los datos de Pago Móvil',
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
