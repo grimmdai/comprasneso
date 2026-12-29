@@ -149,6 +149,84 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
   }
 
+  Widget _buildColorPill(ProductColorOption colorOption) {
+    final isSelected = _selectedColor?.name.toLowerCase() ==
+        colorOption.name.toLowerCase();
+    final swatchColor = _parseHexColor(colorOption.hex);
+    final luminance = swatchColor.computeLuminance();
+    final needsContrastRing = isSelected && (luminance < 0.06 || luminance > 0.85);
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => setState(() => _selectedColor = colorOption),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            gradient: isSelected
+                ? LinearGradient(
+                    colors: [
+                      NesoColors.primary,
+                      NesoColors.primary.withOpacity(0.82),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  )
+                : null,
+            color: isSelected ? null : Colors.white.withOpacity(0.06),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isSelected
+                  ? NesoColors.primary.withOpacity(0.95)
+                  : Colors.white.withOpacity(0.16),
+              width: isSelected ? 1.4 : 1,
+            ),
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: NesoColors.primary.withOpacity(0.26),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                margin: const EdgeInsets.only(right: 8),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: swatchColor,
+                  border: needsContrastRing
+                      ? Border.all(
+                          color: Colors.black.withOpacity(0.45),
+                          width: 1,
+                        )
+                      : null,
+                ),
+              ),
+              Text(
+                colorOption.name,
+                style: TextStyle(
+                  color: isSelected ? Colors.black : NesoColors.textLight,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12.5,
+                  height: 1.1,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentPrice = _selectedVariant.priceUSD;
@@ -288,70 +366,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: availableColors.map((colorOption) {
-                      final isSelected =
-                          _selectedColor?.name.toLowerCase() ==
-                              colorOption.name.toLowerCase();
-                      final swatchColor = _parseHexColor(colorOption.hex);
-                      final luminance = swatchColor.computeLuminance();
-                      final isVeryDark = luminance < 0.08;
-
-                      return GestureDetector(
-                        onTap: () =>
-                            setState(() => _selectedColor = colorOption),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 160),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 13,
-                            vertical: 9,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? NesoColors.primary
-                                : NesoColors.surface,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(
-                              color: isSelected
-                                  ? NesoColors.primary
-                                  : Colors.white.withValues(alpha: 0.12),
-                              width: 1,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 12,
-                                height: 12,
-                                decoration: BoxDecoration(
-                                  color: swatchColor,
-                                  shape: BoxShape.circle,
-                                  border: isSelected && isVeryDark
-                                      ? Border.all(
-                                          color: Colors.black.withValues(
-                                            alpha: 0.35,
-                                          ),
-                                          width: 1,
-                                        )
-                                      : null,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                colorOption.name,
-                                style: TextStyle(
-                                  color: isSelected
-                                      ? Colors.black
-                                      : NesoColors.textLight,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }).toList(),
+                    children: availableColors.map(_buildColorPill).toList(),
                   ),
                 ],
 
