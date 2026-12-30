@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:comprasneso/core/constants/app_colors.dart';
 
 class AdminBroadcastScreen extends StatefulWidget {
@@ -11,6 +12,9 @@ class AdminBroadcastScreen extends StatefulWidget {
 }
 
 class _AdminBroadcastScreenState extends State<AdminBroadcastScreen> {
+  static const String _dispatchUrl =
+      'https://neso-dispatcher.onrender.com/dispatch-push';
+
   final _formKey = GlobalKey<FormState>();
   final _recipientController = TextEditingController(text: '@todos');
   final _titleController = TextEditingController();
@@ -23,6 +27,19 @@ class _AdminBroadcastScreenState extends State<AdminBroadcastScreen> {
     _titleController.dispose();
     _messageController.dispose();
     super.dispose();
+  }
+
+  Future<void> _triggerWorkflowViaRender() async {
+    try {
+      final resp = await http
+          .post(Uri.parse(_dispatchUrl))
+          .timeout(const Duration(seconds: 25));
+      if (resp.statusCode != 204 && resp.statusCode != 200) {
+        debugPrint('Render dispatch ${resp.statusCode}: ${resp.body}');
+      }
+    } catch (e) {
+      debugPrint('Error llamando a Render: $e');
+    }
   }
 
   Future<void> _sendBroadcast() async {
@@ -47,13 +64,15 @@ class _AdminBroadcastScreenState extends State<AdminBroadcastScreen> {
         'createdAt': FieldValue.serverTimestamp(),
       });
 
+      await _triggerWorkflowViaRender();
+
       if (!mounted) return;
       _titleController.clear();
       _messageController.clear();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Notificación en cola. El bot de GitHub Actions la enviará en breve.',
+            'Notificación en cola y disparo enviado a GitHub Actions.',
           ),
           backgroundColor: Colors.green,
         ),
