@@ -21,19 +21,19 @@ class AdminFloatingNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 22),
-      height: 66,
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 20),
+      height: 64,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(32),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.55),
+              color: Colors.black.withValues(alpha: 0.60),
               borderRadius: BorderRadius.circular(32),
               border: Border.all(
-                color: const Color(0xFF2A2A2A).withValues(alpha: 0.75),
+                color: const Color(0xFF2A2A2A).withValues(alpha: 0.8),
                 width: 1.2,
               ),
             ),
@@ -60,6 +60,12 @@ class AdminFloatingNav extends StatelessWidget {
                 ),
                 _buildTab(
                   index: 3,
+                  icon: Icons.campaign_rounded,
+                  label: 'Avisos',
+                  badgeCount: 0,
+                ),
+                _buildTab(
+                  index: 4,
                   icon: Icons.support_agent_rounded,
                   label: 'Soporte',
                   badgeCount: supportBadge,
@@ -86,7 +92,7 @@ class AdminFloatingNav extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         padding: EdgeInsets.symmetric(
-          horizontal: isSelected ? 12 : 10,
+          horizontal: isSelected ? 10 : 8,
           vertical: 8,
         ),
         decoration: BoxDecoration(
@@ -102,7 +108,7 @@ class AdminFloatingNav extends StatelessWidget {
                 Icon(
                   icon,
                   color: isSelected ? Colors.black : Colors.grey,
-                  size: 20,
+                  size: 19,
                 ),
                 if (hasBadge)
                   Positioned(
@@ -130,13 +136,13 @@ class AdminFloatingNav extends StatelessWidget {
               ],
             ),
             if (isSelected) ...[
-              const SizedBox(width: 6),
+              const SizedBox(width: 5),
               Text(
                 label,
                 style: const TextStyle(
                   color: Colors.black,
                   fontWeight: FontWeight.bold,
-                  fontSize: 12,
+                  fontSize: 11.5,
                 ),
               ),
             ],

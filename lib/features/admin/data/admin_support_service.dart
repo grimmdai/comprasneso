@@ -89,6 +89,12 @@ class AdminSupportService {
     if (ticketId.isEmpty) return;
     final adminId = _auth.currentUser?.uid ?? 'admin';
     final ticketRef = _firestore.collection('support_tickets').doc(ticketId);
+    final ticketSnap = await ticketRef.get();
+    final clientUid = (ticketSnap.data()?['clientId'] ??
+            ticketSnap.data()?['userId'] ??
+            '')
+        .toString()
+        .trim();
 
     await ticketRef.collection('messages').add({
       'senderId': adminId,
@@ -110,6 +116,23 @@ class AdminSupportService {
       },
       SetOptions(merge: true),
     );
+
+    if (clientUid.isNotEmpty && clientUid != 'guest') {
+      await _firestore
+          .collection('users')
+          .doc(clientUid)
+          .collection('notifications')
+          .add({
+        'title': 'Ticket de Soporte Finalizado',
+        'body': 'Tu caso en Compras NESO fue marcado como finalizado.',
+        'type': 'support',
+        'status': 'finalized',
+        'ticketId': ticketId,
+        'read': false,
+        'pushSent': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
   }
 
   Future<void> sendAdminReply({

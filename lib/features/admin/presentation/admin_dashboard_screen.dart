@@ -7,6 +7,7 @@ import 'package:comprasneso/core/utils/admin_helper.dart';
 import 'package:comprasneso/features/auth/presentation/login_screen.dart';
 import '../data/admin_service.dart';
 import '../data/admin_support_service.dart';
+import 'screens/admin_broadcast_screen.dart';
 import 'screens/admin_contracts_installments_screen.dart';
 import 'screens/admin_overview_screen.dart';
 import 'screens/admin_recharges_screen.dart';
@@ -228,6 +229,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               AdminRechargesScreen(
                 adminService: _adminService,
               ),
+              const AdminBroadcastScreen(),
               AdminSupportScreen(
                 supportService: _supportService,
               ),
