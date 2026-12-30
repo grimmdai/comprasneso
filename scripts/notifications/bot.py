@@ -84,28 +84,6 @@ def list_collection_docs(
     return docs
 
 
-def run_query(
-    base_url: str, headers: Dict[str, str], structured_query: Dict[str, Any]
-) -> List[Dict[str, Any]]:
-    url = f"{base_url}:runQuery"
-    resp = requests.post(
-        url,
-        headers=headers,
-        json={"structuredQuery": structured_query},
-        timeout=25,
-    )
-    if not resp.ok:
-        print(f"[FIRESTORE] 400/Error body: {resp.text}")
-    resp.raise_for_status()
-    rows = resp.json()
-    results: List[Dict[str, Any]] = []
-    for row in rows:
-        doc = row.get("document")
-        if doc:
-            results.append(parse_fs_doc(doc))
-    return results
-
-
 def patch_doc_fields(
     doc_name: str, headers: Dict[str, str], fields_payload: Dict[str, Any]
 ) -> None:
@@ -264,7 +242,6 @@ def process_broadcasts(
         base_url, fs_headers, "broadcast_notifications", page_size=100
     )
     sent_count = 0
-
     users_cache: List[Dict[str, Any]] | None = None
 
     for bcast in docs:
@@ -318,6 +295,41 @@ def process_broadcasts(
             fs_headers,
             {
                 "sent": {"booleanValue": True},
+                "delivered": {"booleanValue": ok_any},
+                "sentAt": {"timestampValue": now_iso},
+            },
+        )
+        if ok_any:
+            sent_count += 1
+    return sent_count
+
+
+def main() -> int:
+    sa_info = load_service_account()
+    project_id = (
+        os.environ.get("FIREBASE_PROJECT_ID")
+        or sa_info.get("project_id")
+        or "compras-neso-app"
+    ).strip()
+
+    fcm_token = get_access_token(sa_info, [FCM_SCOPE])
+    fs_token = get_access_token(sa_info, [FIRESTORE_SCOPE])
+
+    base_url = firestore_base_url(project_id)
+    fs_headers = {
+        "Authorization": f"Bearer {fs_token}",
+        "Content-Type": "application/json",
+    }
+
+    user_sent = process_user_notifications(base_url, fs_headers, fcm_token, project_id)
+    bcast_sent = process_broadcasts(base_url, fs_headers, fcm_token, project_id)
+    print(f"[BOT] Enviadas: user_notifications={user_sent}, broadcasts={bcast_sent}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+anValue": True},
                 "delivered": {"booleanValue": ok_any},
                 "sentAt": {"timestampValue": now_iso},
             },
