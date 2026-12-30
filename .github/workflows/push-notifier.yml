@@ -1,0 +1,29 @@
+name: Push Notifier Bot
+
+on:
+  schedule:
+    - cron: "*/2 * * * *"
+  workflow_dispatch:
+  repository_dispatch:
+    types: [neso_push_dispatch]
+
+jobs:
+  send-notifications:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install google-auth requests
+
+      - name: Run notification bot
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          FIREBASE_PROJECT_ID: compras-neso-app
+        run: python scripts/notifications/bot.py
